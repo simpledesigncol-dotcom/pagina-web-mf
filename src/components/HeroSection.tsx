@@ -1,52 +1,73 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { LambdaMark, MalaFamaLogo } from './BrandMarks';
+import { AnimatePresence, motion } from 'framer-motion';
+import { SITE_COPY } from '../data/content';
+import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
+import { MalaFamaLogo, RayaloGraffiti } from './BrandMarks';
+import { CorbataCharacter } from './CorbataCharacter';
+import { TachonCharacter } from './TachonCharacter';
 
 interface HeroSectionProps {
-  onScrollDown: () => void;
+  entered: boolean;
+  onEnterHero: () => void;
+  soundMuted: boolean;
+  lockedNudge?: number;
 }
 
 interface Point {
   x: number;
   y: number;
-  t: number;
 }
 
+const BUCKETS = 15;
+
 /**
- * 1. HERO (Pantalla completa, fondo rojo #FF1A17)
- * Logo enorme en negro + canvas interactivo de trazo seco crema (#FFF0D4)
- * + auto-demostración a los 4 segundos si no hay interacción.
+ * <HeroSection />
+ * 1. INTRO COMO WEB COMPLETA A SANGRE (NO POP-UP / NO CAJA):
+ *    Toda la pantalla es la página web corporativa de "Soluciones creativas 360°" sobre
+ *    el edificio B&W. No se puede avanzar ni bajar en el sitio hasta rayar la fachada
+ *    con el marcador rojo o pulsar "Saltar →".
+ * 2. PUM! HERO MALA FAMA:
+ *    Al completar el rayón o saltar, rompe hacia MALA FAMA con tachón rojo graffiti,
+ *    "Que hablen.", "Dirección creativa · Bogotá", y habilita toda la navegación y scroll.
  */
-export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollDown }) => {
-  const stageRef = useRef<HTMLDivElement>(null);
+export const HeroSection: React.FC<HeroSectionProps> = ({
+  entered,
+  onEnterHero,
+  soundMuted,
+  lockedNudge = 0,
+}) => {
+  const scratchZoneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const logoWrapRef = useRef<HTMLDivElement>(null);
-
-  const [hasDrawn, setHasDrawn] = useState(false);
-  const [showQueHablen, setShowQueHablen] = useState(false);
-  const [isDrawing, setIsDrawing] = useState(false);
-
   const isDrawingRef = useRef(false);
-  const hasInteractedRef = useRef(false);
   const lastPointRef = useRef<Point | null>(null);
-  const strokePointsRef = useRef<Point[]>([]);
-  const demoRafRef = useRef<number | null>(null);
+  const coverageRef = useRef<boolean[]>(new Array(BUCKETS).fill(false));
+  const lastSoundTimeRef = useRef(0);
 
-  const resizeCanvas = useCallback(() => {
-    const canvas = canvasRef.current;
-    const stage = stageRef.current;
-    if (!canvas || !stage) return;
+  const [intervened, setIntervened] = useState(false);
+  const [isScratching, setIsScratching] = useState(false);
+  const [scratchRatio, setScratchRatio] = useState(0);
+  const [lookOffset, setLookOffset] = useState<Point>({ x: -0.25, y: 0.05 });
 
-    const rect = stage.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  useEffect(() => {
+    if (entered) return;
+    setIntervened(false);
+    const timer = window.setTimeout(() => setIntervened(true), 650);
+    return () => window.clearTimeout(timer);
+  }, [entered]);
 
-    // Preservar dibujo existente al redimensionar si ya había trazo
-    const temp = document.createElement('canvas');
-    temp.width = canvas.width;
-    temp.height = canvas.height;
-    const tempCtx = temp.getContext('2d');
-    if (tempCtx && canvas.width > 0 && canvas.height > 0) {
-      tempCtx.drawImage(canvas, 0, 0);
+  useEffect(() => {
+    if (lockedNudge > 0 && !entered) {
+      setIntervened(true);
     }
+  }, [lockedNudge, entered]);
+
+  const setupCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    const zone = scratchZoneRef.current;
+    if (!canvas || !zone || entered) return;
+
+    const rect = zone.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     canvas.width = Math.max(1, Math.floor(rect.width * dpr));
     canvas.height = Math.max(1, Math.floor(rect.height * dpr));
@@ -56,364 +77,356 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollDown }) => {
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (temp.width > 0 && temp.height > 0) {
-        ctx.drawImage(temp, 0, 0, rect.width, rect.height);
-      }
     }
-  }, []);
+  }, [entered]);
 
   useEffect(() => {
-    resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
-    return () => window.removeEventListener('resize', resizeCanvas);
-  }, [resizeCanvas]);
+    setupCanvas();
+    window.addEventListener('resize', setupCanvas);
+    return () => window.removeEventListener('resize', setupCanvas);
+  }, [setupCanvas]);
 
-  /**
-   * Dibuja un segmento de pincel seco con bordes irregulares y punta afilada en crema #FFF0D4.
-   */
-  const drawDryBrushSegment = useCallback(
-    (
-      ctx: CanvasRenderingContext2D,
-      p0: Point,
-      p1: Point,
-      baseWidth: number,
-      seedOffset = 0
-    ) => {
-      const dx = p1.x - p0.x;
-      const dy = p1.y - p0.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 0.5) return;
+  const drawGraffitiBrush = (
+    ctx: CanvasRenderingContext2D,
+    from: Point,
+    to: Point
+  ) => {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return;
 
-      const angle = Math.atan2(dy, dx);
-      const perpX = -Math.sin(angle);
-      const perpY = Math.cos(angle);
-      const steps = Math.max(2, Math.ceil(dist / 2.2));
+    const angle = Math.atan2(dy, dx);
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
+    const steps = Math.max(2, Math.ceil(dist / 2.1));
 
-      ctx.fillStyle = '#FFF0D4';
+    ctx.fillStyle = '#E11B1B';
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const cx = from.x + dx * t;
+      const cy = from.y + dy * t;
 
-      for (let i = 0; i <= steps; i++) {
-        const u = i / steps;
-        const cx = p0.x + dx * u;
-        const cy = p0.y + dy * u;
-
-        // Núcleo del trazo
-        const coreW = baseWidth * (0.62 + 0.14 * Math.sin(u * Math.PI + seedOffset));
-        ctx.beginPath();
-        ctx.moveTo(cx + perpX * coreW, cy + perpY * coreW);
-        ctx.lineTo(cx - perpX * coreW, cy - perpY * coreW);
-        ctx.lineTo(cx + Math.cos(angle) * 3.5 - perpX * coreW * 0.7, cy + Math.sin(angle) * 3.5 - perpY * coreW * 0.7);
-        ctx.lineTo(cx + Math.cos(angle) * 3.5 + perpX * coreW * 0.7, cy + Math.sin(angle) * 3.5 + perpY * coreW * 0.7);
-        ctx.closePath();
-        ctx.fill();
-
-        // Cerdas irregulares de pincel seco en los bordes
-        for (let b = 0; b < 5; b++) {
-          const pseudo = Math.sin((cx * 0.37 + cy * 0.73 + b * 19.3 + seedOffset) * 1.7);
-          if (pseudo > -0.25) {
-            const offset = ((b - 2) / 2.1) * baseWidth * 1.15 + pseudo * 2.5;
-            const bristleLen = Math.max(2.5, dist * 0.55);
-            const bristleThick = Math.max(1.2, baseWidth * 0.14 * (1 - Math.abs(b - 2) * 0.2));
-            const bx = cx + perpX * offset;
-            const by = cy + perpY * offset;
-
-            ctx.beginPath();
-            ctx.moveTo(bx - perpX * bristleThick, by - perpY * bristleThick);
-            ctx.lineTo(
-              bx + Math.cos(angle) * bristleLen,
-              by + Math.sin(angle) * bristleLen
-            );
-            ctx.lineTo(bx + perpX * bristleThick, by + perpY * bristleThick);
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-      }
-    },
-    []
-  );
-
-  /**
-   * Dibuja la punta afilada final en la dirección de salida del trazo.
-   */
-  const drawSharpTip = useCallback(
-    (ctx: CanvasRenderingContext2D, points: Point[]) => {
-      if (points.length < 2) return;
-      const last = points[points.length - 1];
-      const prev = points[Math.max(0, points.length - 4)];
-      const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
-      const perpX = -Math.sin(angle);
-      const perpY = Math.cos(angle);
-      const tipLen = 28;
-      const baseHalf = 7;
-
-      ctx.fillStyle = '#FFF0D4';
       ctx.beginPath();
-      ctx.moveTo(last.x + perpX * baseHalf, last.y + perpY * baseHalf);
-      ctx.lineTo(
-        last.x + Math.cos(angle) * tipLen,
-        last.y + Math.sin(angle) * tipLen
-      );
-      ctx.lineTo(last.x - perpX * baseHalf, last.y - perpY * baseHalf);
-      ctx.closePath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
       ctx.fill();
-    },
-    []
-  );
 
-  const clearCanvas = useCallback(() => {
-    if (demoRafRef.current) {
-      cancelAnimationFrame(demoRafRef.current);
-      demoRafRef.current = null;
-    }
-    const canvas = canvasRef.current;
-    const stage = stageRef.current;
-    if (!canvas || !stage) return;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const rect = stage.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
-    }
-    hasInteractedRef.current = true;
-    setHasDrawn(false);
-    setShowQueHablen(false);
-    strokePointsRef.current = [];
-    lastPointRef.current = null;
-  }, []);
-
-  /**
-   * Auto-demostración a los 4 segundos: dibuja un trazo crema sobre "MALA".
-   */
-  useEffect(() => {
-    const reducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
-
-    const timer = window.setTimeout(() => {
-      if (hasInteractedRef.current) return;
-
-      const canvas = canvasRef.current;
-      const stage = stageRef.current;
-      const logoWrap = logoWrapRef.current;
-      if (!canvas || !stage || !logoWrap) return;
-
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      const stageRect = stage.getBoundingClientRect();
-      const logoRect = logoWrap.getBoundingClientRect();
-
-      // Coordenadas sobre la fila superior del logo ("MALA")
-      const startX = logoRect.left - stageRect.left - logoRect.width * 0.05;
-      const endX = logoRect.right - stageRect.left + logoRect.width * 0.04;
-      const startY = logoRect.top - stageRect.top + logoRect.height * 0.27;
-      const endY = logoRect.top - stageRect.top + logoRect.height * 0.19;
-
-      const totalSteps = reducedMotion ? 1 : 28;
-      const demoPoints: Point[] = [];
-
-      for (let i = 0; i <= totalSteps; i++) {
-        const t = i / totalSteps;
-        const arcY = Math.sin(t * Math.PI) * -10;
-        demoPoints.push({
-          x: startX + (endX - startX) * t,
-          y: startY + (endY - startY) * t + arcY,
-          t: i * 16,
-        });
+      for (let b = -1; b <= 1; b += 2) {
+        const offset = 9 + Math.sin(cx * 0.4 + cy * 0.3 + b) * 4.5;
+        ctx.beginPath();
+        ctx.arc(cx + perpX * offset * b, cy + perpY * offset * b, 2.4, 0, Math.PI * 2);
+        ctx.fill();
       }
+    }
+  };
 
-      setHasDrawn(true);
+  const finishIntro = useCallback(() => {
+    playStampThunk(soundMuted);
+    onEnterHero();
+  }, [onEnterHero, soundMuted]);
 
-      if (reducedMotion) {
-        for (let i = 1; i < demoPoints.length; i++) {
-          const progress = i / demoPoints.length;
-          const width = 10 + Math.sin(progress * Math.PI) * 14;
-          drawDryBrushSegment(ctx, demoPoints[i - 1], demoPoints[i], width, i);
-        }
-        drawSharpTip(ctx, demoPoints);
-        setShowQueHablen(true);
-        return;
-      }
-
-      let step = 1;
-      const animateDemo = () => {
-        if (hasInteractedRef.current) return;
-        if (step < demoPoints.length) {
-          const progress = step / demoPoints.length;
-          const width = 8 + Math.sin(progress * Math.PI) * 16;
-          drawDryBrushSegment(
-            ctx,
-            demoPoints[step - 1],
-            demoPoints[step],
-            width,
-            step
-          );
-          step += 1;
-          demoRafRef.current = requestAnimationFrame(animateDemo);
-        } else {
-          drawSharpTip(ctx, demoPoints);
-          setShowQueHablen(true);
-        }
-      };
-
-      demoRafRef.current = requestAnimationFrame(animateDemo);
-    }, 4000);
-
-    return () => {
-      window.clearTimeout(timer);
-      if (demoRafRef.current) cancelAnimationFrame(demoRafRef.current);
-    };
-  }, [drawDryBrushSegment, drawSharpTip]);
-
-  const getRelativePoint = (clientX: number, clientY: number): Point => {
-    const stage = stageRef.current;
-    const rect = stage?.getBoundingClientRect();
+  const getLocalPoint = (clientX: number, clientY: number): Point => {
+    const rect = canvasRef.current?.getBoundingClientRect();
     return {
       x: clientX - (rect?.left ?? 0),
       y: clientY - (rect?.top ?? 0),
-      t: performance.now(),
     };
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (entered) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    // Si había auto-demo en curso, cancelar y limpiar antes de trazar
-    if (demoRafRef.current) {
-      cancelAnimationFrame(demoRafRef.current);
-      demoRafRef.current = null;
-    }
-
-    hasInteractedRef.current = true;
-    isDrawingRef.current = true;
-    setIsDrawing(true);
-    setHasDrawn(true);
-    setShowQueHablen(false);
-
+    setIntervened(true);
     e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getRelativePoint(e.clientX, e.clientY);
-    lastPointRef.current = pt;
-    strokePointsRef.current = [pt];
+    isDrawingRef.current = true;
+    setIsScratching(true);
+    lastPointRef.current = getLocalPoint(e.clientX, e.clientY);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || !lastPointRef.current) return;
+    if (!isDrawingRef.current || !lastPointRef.current || entered) return;
+
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
-    if (!ctx) return;
+    const zone = scratchZoneRef.current;
+    if (!canvas || !ctx || !zone) return;
 
-    const pt = getRelativePoint(e.clientX, e.clientY);
+    const curr = getLocalPoint(e.clientX, e.clientY);
     const prev = lastPointRef.current;
-    const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-    if (dist < 1.5) return;
+    const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    if (dist < 2) return;
 
-    const dt = Math.max(1, pt.t - prev.t);
-    const velocity = dist / dt;
-    // A mayor velocidad, trazo más fino y afilado
-    const dynamicWidth = Math.max(5.5, Math.min(20, 17 - velocity * 4.5));
+    drawGraffitiBrush(ctx, prev, curr);
 
-    drawDryBrushSegment(
-      ctx,
-      prev,
-      pt,
-      dynamicWidth,
-      strokePointsRef.current.length
-    );
+    const rect = zone.getBoundingClientRect();
+    setLookOffset({
+      x: (curr.x / Math.max(rect.width, 1)) * 2 - 1,
+      y: (curr.y / Math.max(rect.height, 1)) * 2 - 1,
+    });
 
-    lastPointRef.current = pt;
-    strokePointsRef.current.push(pt);
+    const now = Date.now();
+    if (now - lastSoundTimeRef.current > 160) {
+      playMarkerSlash(soundMuted);
+      lastSoundTimeRef.current = now;
+    }
+
+    const minX = Math.min(prev.x, curr.x);
+    const maxX = Math.max(prev.x, curr.x);
+    const startIdx = Math.max(0, Math.floor((minX / Math.max(rect.width, 1)) * (BUCKETS - 1)));
+    const endIdx = Math.min(BUCKETS - 1, Math.ceil((maxX / Math.max(rect.width, 1)) * (BUCKETS - 1)));
+
+    for (let i = startIdx; i <= endIdx; i++) {
+      coverageRef.current[i] = true;
+    }
+
+    const ratio = coverageRef.current.filter(Boolean).length / BUCKETS;
+    setScratchRatio(ratio);
+    lastPointRef.current = curr;
+
+    if (ratio >= 0.34) {
+      isDrawingRef.current = false;
+      setIsScratching(false);
+      finishIntro();
+    }
   };
 
   const handlePointerUp = () => {
-    if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
-    setIsDrawing(false);
-
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (ctx && strokePointsRef.current.length >= 2) {
-      drawSharpTip(ctx, strokePointsRef.current);
-      setShowQueHablen(true);
-    }
-
+    setIsScratching(false);
     lastPointRef.current = null;
+  };
+
+  const scrollToCases = () => {
+    document.getElementById('jugadas')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const scrollToContact = () => {
+    document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
     <section
-      id="hero"
-      className="relative min-h-screen w-full bg-[#FF1A17] text-[#0B0B0B] flex flex-col justify-between overflow-hidden pt-20 pb-6"
+      id="inicio"
+      aria-label="Inicio MALA FAMA"
+      className="relative min-h-[100dvh] w-full bg-[#0A0A0A] text-[#F5F5F5] overflow-hidden"
     >
-      {/* Zona central interactiva (logo + canvas de pincel seco) */}
-      <div
-        ref={stageRef}
-        className="relative flex-1 flex flex-col items-center justify-center px-5 md:px-12 select-none"
-      >
-        <div
-          ref={logoWrapRef}
-          className="relative z-10 w-full max-w-[820px] pointer-events-none"
-        >
-          <MalaFamaLogo color="#0B0B0B" className="w-full h-auto" />
-        </div>
+      <AnimatePresence mode="wait">
+        {!entered ? (
+          <motion.div
+            key="corporate-intro-web"
+            ref={scratchZoneRef}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{
+              opacity: 0,
+              scale: 1.04,
+              transition: { duration: 0.28, ease: 'easeOut' },
+            }}
+            className="relative min-h-[100dvh] w-full flex flex-col justify-between mf-marker-cursor select-none"
+          >
+            {/* Edificio B&W real a sangre integrado en la página (cero cajas ni pop-ups) */}
+            <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+              <img
+                src="/assets/building-bw.jpg"
+                alt=""
+                className="absolute right-0 top-0 bottom-0 w-full md:w-[66%] h-full object-cover object-center opacity-85"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0A0A0A] via-[#0A0A0A]/85 md:via-[#0A0A0A]/70 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-[#0A0A0A]/65" />
+            </div>
 
-        {/* Canvas encima del logo para que el trazo de grafiti crema lo intervenga */}
-        <canvas
-          ref={canvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          aria-label="Lienzo interactivo para dejar tu trazo sobre el logo de MALA FAMA"
-          data-interactive="true"
-          className={`absolute inset-0 z-20 touch-none ${
-            isDrawing ? 'cursor-crosshair' : ''
-          }`}
-        />
+            {/* Grieta orgánica a sangre en la tela de fondo dejando asomar rojo al fondo (sin recuadro) */}
+            {intervened && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[36vh] overflow-hidden"
+              >
+                <div
+                  className="mx-auto w-[260px] h-full bg-gradient-to-t from-[#E11B1B]/75 via-[#E11B1B]/30 to-transparent blur-2xl transition-opacity duration-300"
+                  style={{ opacity: 0.55 + scratchRatio * 0.45 }}
+                />
+              </div>
+            )}
 
-        {/* Escritura a mano "Que hablen." que aparece al soltar el trazo */}
-        <div className="relative z-30 mt-3 min-h-[3.5rem] md:min-h-[4.5rem] flex items-center justify-center pointer-events-none">
-          {showQueHablen ? (
-            <p className="mf-handwrite-active font-marker text-3xl sm:text-4xl md:text-6xl text-[#FFF0D4] -rotate-2 select-none">
-              Que hablen.
-            </p>
-          ) : (
-            !hasDrawn && (
-              <p className="font-body text-xs sm:text-sm uppercase tracking-[0.22em] text-[#FFF0D4] font-medium">
-                Deja tu marca.
+            <div aria-hidden="true" className="h-20" />
+
+            {/* Cuerpo principal de la web corporativa intervenida */}
+            <div className="relative z-10 mx-auto w-full max-w-[1320px] px-6 md:px-12 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+              <div className="lg:col-span-7 space-y-6 pointer-events-none">
+                <div className="relative inline-block">
+                  <h1 className="text-[clamp(2.9rem,7vw,5.6rem)] font-medium tracking-[-0.035em] leading-[1.01] text-[#F5F5F5]">
+                    Soluciones
+                    <br />
+                    <span className="relative inline-block">
+                      creativas 360
+                      <motion.span
+                        className="inline-block ml-0.5"
+                        animate={
+                          intervened
+                            ? { y: [0, 150, 145], x: [0, -24, -18], rotate: [0, 22, 16] }
+                            : { y: 0, rotate: 0 }
+                        }
+                        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        °
+                      </motion.span>
+                    </span>
+                  </h1>
+
+                  {/* Tachón graffiti rojo sobre "creativas 360°" */}
+                  {intervened && (
+                    <svg
+                      viewBox="0 0 640 80"
+                      fill="none"
+                      aria-hidden="true"
+                      className="absolute left-0 right-0 bottom-0 w-full h-14 pointer-events-none"
+                      preserveAspectRatio="none"
+                    >
+                      <motion.path
+                        d="M8 54C165 44 375 34 624 22"
+                        stroke="#E11B1B"
+                        strokeWidth="16"
+                        strokeLinecap="round"
+                        initial={{ pathLength: 0, opacity: 0 }}
+                        animate={{ pathLength: 1, opacity: 1 }}
+                        transition={{ duration: 0.45, delay: 0.12 }}
+                      />
+                      <motion.path
+                        d="M24 62C185 52 385 43 584 31"
+                        stroke="#E11B1B"
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        initial={{ pathLength: 0, opacity: 0 }}
+                        animate={{ pathLength: 1, opacity: 0.85 }}
+                        transition={{ duration: 0.4, delay: 0.2 }}
+                      />
+                    </svg>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-7 pt-2 pointer-events-auto">
+                  {intervened ? (
+                    <motion.div
+                      key={lockedNudge}
+                      initial={{ opacity: 0, scale: 0.94 }}
+                      animate={{ opacity: 1, scale: [1, 1.06, 1] }}
+                      transition={{ duration: 0.3 }}
+                    >
+                      <RayaloGraffiti className="w-32 sm:w-36 h-auto" />
+                    </motion.div>
+                  ) : (
+                    <span className="text-xs sm:text-sm text-[#A3A3A3]">
+                      {SITE_COPY.intro.hint}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={finishIntro}
+                    className="relative z-20 inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-[#F5F5F5] hover:text-[#E11B1B] transition-colors py-2 min-h-[44px]"
+                  >
+                    <span>
+                      {isScratching ? 'Entrar ahora →' : `${SITE_COPY.intro.skip} →`}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Personajes integrados sobre la escena de la web (sin recuadros) */}
+              <div className="lg:col-span-5 relative flex items-end justify-end min-h-[240px] pointer-events-none">
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: intervened ? 1 : 0, y: intervened ? 0 : 16 }}
+                  transition={{ duration: 0.4, delay: 0.08 }}
+                  className="relative w-full max-w-[390px] flex items-end justify-end"
+                >
+                  <CorbataCharacter
+                    pose="peeking"
+                    className="w-36 sm:w-44 h-auto -mr-10 mb-20"
+                  />
+                  <TachonCharacter
+                    pose="slashing"
+                    lookOffset={lookOffset}
+                    className="w-52 sm:w-64 h-auto relative z-10"
+                  />
+                </motion.div>
+              </div>
+            </div>
+
+            {/* Pie discreto de la falsa web antes de romperse */}
+            <div className="relative z-10 mx-auto w-full max-w-[1320px] px-6 md:px-12 pb-8 flex items-center justify-between text-xs text-[#A3A3A3] pointer-events-none">
+              <span>Raya sobre la pantalla para continuar</span>
+              {scratchRatio > 0 && (
+                <span className="tabular-nums text-[#E11B1B] font-medium">
+                  {Math.min(100, Math.round((scratchRatio / 0.34) * 100))}%
+                </span>
+              )}
+            </div>
+
+            <canvas
+              ref={canvasRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              aria-label="Raya sobre la pantalla para entrar a MALA FAMA"
+              className="absolute inset-0 z-10 w-full h-full touch-none"
+            />
+          </motion.div>
+        ) : (
+          /* PUM! HERO IMPACTANTE MALA FAMA */
+          <motion.div
+            key="hero-pum"
+            initial={{ opacity: 0, scale: 1.12 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 22 }}
+            className="relative min-h-[100dvh] w-full flex flex-col justify-between mx-auto max-w-[1320px] px-5 md:px-10 pt-24 pb-10"
+          >
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0.48 }}
+              animate={{ opacity: 0 }}
+              transition={{ duration: 0.55 }}
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(225,27,27,0.4)_0%,transparent_65%)]"
+            />
+
+            <div aria-hidden="true" className="h-4" />
+
+            <div className="relative z-10 flex flex-col items-center text-center">
+              <MalaFamaLogo className="w-[min(92vw,680px)] h-auto block" />
+
+              <p className="mt-4 text-xl sm:text-3xl font-normal tracking-[-0.025em] text-[#F5F5F5]">
+                {SITE_COPY.slogan}
               </p>
-            )
-          )}
-        </div>
 
-        {/* Subtítulo principal debajo del logo */}
-        <p className="relative z-10 mt-3 max-w-md text-center font-body text-base sm:text-lg md:text-xl font-medium text-[#0B0B0B] leading-snug pointer-events-none">
-          Laboratorio creativo. Estrategias que venden y dan que hablar.
-        </p>
-      </div>
+              <div className="mt-10 flex flex-wrap items-center justify-center gap-6">
+                <button
+                  type="button"
+                  onClick={scrollToContact}
+                  className="bg-[#E11B1B] hover:bg-[#c81515] text-[#F5F5F5] text-sm sm:text-base font-medium px-7 py-3.5 transition-colors min-h-[48px] inline-flex items-center"
+                >
+                  {SITE_COPY.hero.primaryCta} ↗
+                </button>
 
-      {/* Barra inferior de control y scroll seguro en móvil */}
-      <div className="relative z-30 mx-auto flex w-full max-w-[1440px] items-center justify-between px-5 md:px-10 pt-4 touch-pan-y">
-        <div className="min-w-[110px]">
-          {hasDrawn && (
-            <button
-              type="button"
-              onClick={clearCanvas}
-              className="mf-btn-graffiti bg-[#0B0B0B] text-[#FFF0D4] font-display text-sm md:text-base tracking-wider px-5 py-2.5 hover:bg-[#FFF0D4] hover:text-[#0B0B0B] transition-colors duration-150"
-            >
-              Limpiar
-            </button>
-          )}
-        </div>
+                <button
+                  type="button"
+                  onClick={scrollToCases}
+                  className="text-sm sm:text-base font-medium text-[#F5F5F5] hover:text-[#E11B1B] transition-colors px-2 py-3.5 min-h-[48px] inline-flex items-center"
+                >
+                  {SITE_COPY.hero.secondaryCta} ↓
+                </button>
+              </div>
+            </div>
 
-        <button
-          type="button"
-          onClick={onScrollDown}
-          aria-label="Bajar al manifiesto"
-          className="mf-btn-graffiti inline-flex items-center gap-2 font-body text-xs md:text-sm uppercase tracking-[0.18em] font-bold text-[#0B0B0B] py-2 px-3 hover:text-[#FFF0D4] transition-colors"
-        >
-          <span>Desliza</span>
-          <LambdaMark color="currentColor" className="w-3.5 h-3.5 rotate-180" />
-        </button>
-      </div>
+            <div className="relative z-10 flex items-center justify-between pt-6">
+              <p className="text-xs sm:text-sm text-[#A3A3A3]">
+                {SITE_COPY.location}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

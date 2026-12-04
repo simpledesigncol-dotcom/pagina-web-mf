@@ -1,219 +1,398 @@
-import React, { useRef, useState } from 'react';
-import { LambdaMark } from './BrandMarks';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, Pause, Play } from 'lucide-react';
+import { CASES_LIST, CaseSlug, CaseStudy } from '../data/content';
+import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
+import { CorbataCharacter } from './CorbataCharacter';
+import { TachonCharacter } from './TachonCharacter';
 
-interface CaseDossier {
-  id: string;
-  tag: string;
-  client: string;
-  headline: string;
-  objective: string;
-  buzz: string;
+interface CasesSectionProps {
+  soundMuted: boolean;
+  activeCase: CaseSlug;
+  onSelectCase: (slug: CaseSlug) => void;
+  activeScene: string;
+  onSelectScene: (scene: string) => void;
 }
 
-const CASES: CaseDossier[] = [
-  {
-    id: 'c1',
-    tag: '[CASO DE EJEMPLO 01]',
-    client: '[MARCA DE CAFÉ EN BOGOTÁ]',
-    headline: 'Regalamos el peor café del país para probar cuál era el mejor.',
-    objective:
-      'Objetivo: Posicionar un origen de especialidad frente a cadenas gigantes sin pauta tradicional.',
-    buzz: '“¿En serio están regalando café feo en plena Zona T?” — Lo dijo la gente',
-  },
-  {
-    id: 'c2',
-    tag: '[CASO DE EJEMPLO 02]',
-    client: '[MARCA DE ROPA URBANA]',
-    headline: 'Cerramos la tienda online 72 horas y vendimos solo por código en muros.',
-    objective:
-      'Objetivo: Agotar una cápsula limitada en menos de una semana sin descuentos.',
-    buzz: '“Llevo dos horas buscando el código por Medellín.” — Lo dijo la gente',
-  },
-  {
-    id: 'c3',
-    tag: '[CASO DE EJEMPLO 03]',
-    client: '[RESTAURANTE LOCAL]',
-    headline: 'Quitamos las fotos del menú y dejamos solo las críticas de 1 estrella.',
-    objective:
-      'Objetivo: Recuperar conversación orgánica tras un cambio total de cocina.',
-    buzz: '“Si se atreven a publicar eso, hay que ir a probar.” — Lo dijo la gente',
-  },
-  {
-    id: 'c4',
-    tag: '[CASO DE EJEMPLO 04]',
-    client: '[FINTECH COLOMBIANA]',
-    headline: 'Publicamos la letra pequeña gigante en vallas frente a los bancos.',
-    objective:
-      'Objetivo: Convertir el hartazgo con cobros ocultos en aperturas de cuenta.',
-    buzz: '“Por fin alguien dice lo que todos pensamos.” — Lo dijo la gente',
-  },
-];
-
 /**
- * 6. EXPERIMENTOS / CASOS (Galería horizontal con scroll)
- * Tarjetas redactadas/censuradas con barras negras que se retiran al interactuar.
+ * <CasesSection /> — JUGADAS A PANTALLA COMPLETA
+ * Cada caso ocupa pantalla completa a sangre con degradado oscuro (#0A0A0A):
+ * 01 Pepe y Roni ("Las filas no son aburridas.")
+ * 02 Supermercados Comunal ("Julián Pinilla")
+ * 03 KFC ("Grabación y edición")
+ * Incluye índice 01/02/03 con miniaturas, logos reales de clientes,
+ * barra de progreso minimalista en rojo (#E11B1B), transición con barrido de rayón rojo
+ * sin recargar página, enlace "Pásala ↗", "Siguiente jugada →" y CTA "Tengo un proyecto ↗".
  */
-export const CasesSection: React.FC = () => {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+export const CasesSection: React.FC<CasesSectionProps> = ({
+  soundMuted,
+  activeCase,
+  onSelectCase,
+  activeScene,
+  onSelectScene,
+}) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [slashSweeping, setSlashSweeping] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [selectedClipId, setSelectedClipId] = useState<string>('fila');
 
-  const toggleReveal = (id: string) => {
-    setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  const currentIndex = Math.max(
+    0,
+    CASES_LIST.findIndex((c) => c.slug === activeCase)
+  );
+  const currentCase: CaseStudy = CASES_LIST[currentIndex] ?? CASES_LIST[0];
+
+  useEffect(() => {
+    if (currentCase.extraClips && currentCase.extraClips.length > 0) {
+      const match = currentCase.extraClips.find((c) => c.id === activeScene);
+      setSelectedClipId(match ? match.id : currentCase.extraClips[0].id);
+    }
+    setIsPlaying(false);
+    setProgressPct(0);
+  }, [currentCase, activeScene]);
+
+  const activeVideoUrl =
+    currentCase.extraClips?.find((c) => c.id === selectedClipId)?.videoUrl ??
+    currentCase.videoUrl;
+
+  const switchCaseWithSlash = (nextSlug: CaseSlug, defaultScene = '') => {
+    if (nextSlug === activeCase) return;
+    playMarkerSlash(soundMuted);
+    setSlashSweeping(true);
+    window.setTimeout(() => {
+      onSelectCase(nextSlug);
+      onSelectScene(defaultScene);
+    }, 170);
+    window.setTimeout(() => {
+      setSlashSweeping(false);
+    }, 420);
   };
 
-  const scrollGallery = (direction: 'prev' | 'next') => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const step = Math.min(520, el.clientWidth * 0.82);
-    el.scrollBy({
-      left: direction === 'next' ? step : -step,
-      behavior: 'smooth',
-    });
+  const handleNextCase = () => {
+    const nextIdx = (currentIndex + 1) % CASES_LIST.length;
+    const nextCase = CASES_LIST[nextIdx];
+    switchCaseWithSlash(nextCase.slug, nextCase.extraClips?.[0]?.id ?? '');
+  };
+
+  const togglePlay = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      void vid.play();
+      setIsPlaying(true);
+    } else {
+      vid.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  const handleScrub = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const vid = videoRef.current;
+    if (!vid || !vid.duration) return;
+    const nextPct = Number(e.target.value);
+    vid.currentTime = (nextPct / 100) * vid.duration;
+    setProgressPct(nextPct);
+  };
+
+  const handleShare = async () => {
+    playStampThunk(soundMuted);
+    const url = new URL(window.location.href);
+    url.searchParams.set('caso', currentCase.slug);
+    if (selectedClipId) {
+      url.searchParams.set('escena', selectedClipId);
+    }
+    const shareUrl = `${url.origin}${url.pathname}?${url.searchParams.toString()}#jugadas`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `MALA FAMA — ${currentCase.client}`,
+          url: shareUrl,
+        });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      setCopiedSlug(currentCase.slug);
+      window.setTimeout(() => setCopiedSlug(null), 2200);
+    } catch {
+      // Cancelado por usuario
+    }
   };
 
   return (
     <section
-      id="casos"
-      className="relative w-full bg-[#FFF0D4] text-[#0B0B0B] py-24 md:py-28 overflow-hidden"
+      id="jugadas"
+      aria-labelledby="heading-jugadas"
+      className="relative w-full min-h-[100dvh] bg-[#0A0A0A] text-[#F5F5F5] overflow-hidden border-t border-white/10 flex flex-col justify-between"
     >
-      <div className="mx-auto max-w-[1440px] px-5 md:px-12 lg:px-16 mb-10 md:mb-14">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <p className="font-body text-xs md:text-sm uppercase tracking-[0.22em] text-[#FF1A17] font-bold mb-3">
-              Archivo clasificado · Toca o pasa el cursor para desclasificar
-            </p>
-            <h2 className="font-display text-[clamp(2.8rem,7.5vw,6rem)] text-[#0B0B0B] mf-oblique-reveal">
-              EXPERIMENTOS
-            </h2>
-          </div>
+      {/* Fondo a sangre con imagen/poster del caso activo + degradado oscuro para lectura AA */}
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+        <img
+          src={currentCase.poster}
+          alt=""
+          className="w-full h-full object-cover opacity-35 transition-opacity duration-500"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0A0A0A] via-[#0A0A0A]/85 to-[#0A0A0A]/45" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-[#0A0A0A]/80" />
+      </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => scrollGallery('prev')}
-              aria-label="Caso anterior"
-              className="w-12 h-12 border-2 border-[#0B0B0B] bg-transparent hover:bg-[#0B0B0B] hover:text-[#FFF0D4] flex items-center justify-center font-display text-2xl transition-colors"
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollGallery('next')}
-              aria-label="Siguiente caso"
-              className="w-12 h-12 border-2 border-[#0B0B0B] bg-[#0B0B0B] text-[#FFF0D4] hover:bg-[#FF1A17] hover:border-[#FF1A17] flex items-center justify-center font-display text-2xl transition-colors"
-            >
-              →
-            </button>
+      {/* Transición barrido con rayón rojo al cambiar de jugada */}
+      <AnimatePresence>
+        {slashSweeping && (
+          <motion.div
+            key="red-slash-sweep"
+            initial={{ x: '-105%' }}
+            animate={{ x: '105%' }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-30 flex items-center"
+          >
+            <div className="w-full h-32 sm:h-44 -rotate-6 bg-[#E11B1B] opacity-90 shadow-[0_0_60px_rgba(225,27,27,0.65)]" />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Cabecera superior con índice 01 / 02 / 03 + miniaturas */}
+      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-5 md:px-10 pt-24 pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-5">
+          <p id="heading-jugadas" className="text-xs uppercase tracking-[0.2em] text-[#A3A3A3]">
+            Jugadas · {currentCase.index} / 03
+          </p>
+
+          <div
+            role="tablist"
+            aria-label="Seleccionar jugada"
+            className="flex flex-wrap items-center gap-3"
+          >
+            {CASES_LIST.map((item) => {
+              const selected = item.slug === currentCase.slug;
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() =>
+                    switchCaseWithSlash(item.slug, item.extraClips?.[0]?.id ?? '')
+                  }
+                  className={`group flex items-center gap-2.5 pr-3 py-1 transition-opacity min-h-[44px] ${
+                    selected ? 'opacity-100' : 'opacity-55 hover:opacity-95'
+                  }`}
+                >
+                  <img
+                    src={item.poster}
+                    alt=""
+                    className={`w-10 h-10 object-cover transition-all ${
+                      selected
+                        ? 'ring-2 ring-[#E11B1B]'
+                        : 'grayscale group-hover:grayscale-0'
+                    }`}
+                  />
+                  <div className="text-left">
+                    <span
+                      className={`block text-[11px] tabular-nums ${
+                        selected ? 'text-[#E11B1B]' : 'text-[#A3A3A3]'
+                      }`}
+                    >
+                      {item.index}
+                    </span>
+                    <span className="block text-xs font-medium text-[#F5F5F5] whitespace-nowrap">
+                      {item.client}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* Carril horizontal */}
-      <div
-        ref={scrollerRef}
-        className="no-scrollbar flex gap-6 md:gap-8 overflow-x-auto snap-x snap-mandatory px-5 md:px-12 lg:px-16 pb-4"
-      >
-        {CASES.map((item) => {
-          const isOpen = Boolean(revealedIds[item.id]);
+      {/* Cuerpo principal del caso a pantalla completa */}
+      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-5 md:px-10 py-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        {/* Columna izquierda: logo cliente, cliente, titular grande, cita y clips */}
+        <div className="lg:col-span-6 space-y-6">
+          <div className="flex items-center gap-3.5">
+            <img
+              src={currentCase.logo}
+              alt={currentCase.logoAlt}
+              className={`w-11 h-11 object-cover shrink-0 ${
+                currentCase.slug === 'kfc'
+                  ? 'bg-white p-1 rounded-md object-contain'
+                  : 'rounded-full'
+              }`}
+            />
+            <span className="text-base font-medium text-[#F5F5F5]">
+              {currentCase.client}
+            </span>
+          </div>
 
-          return (
-            <article
-              key={item.id}
-              className="group relative snap-start shrink-0 w-[86vw] sm:w-[70vw] md:w-[540px] lg:w-[600px] border-4 border-[#0B0B0B] bg-[#FFF0D4] p-7 sm:p-10 flex flex-col justify-between min-h-[430px] md:min-h-[470px]"
+          <h3 className="text-[clamp(2.4rem,5.4vw,4.5rem)] font-medium tracking-[-0.035em] leading-[1.02] text-[#F5F5F5]">
+            {currentCase.title}
+          </h3>
+
+          <p className="text-base sm:text-lg text-[#D4D4D4] leading-relaxed max-w-xl">
+            {currentCase.quote}
+          </p>
+
+          {/* Clips múltiples si es Pepe y Roni, o acción directa */}
+          {currentCase.extraClips ? (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {currentCase.extraClips.map((clip) => {
+                const active = clip.id === selectedClipId;
+                return (
+                  <button
+                    key={clip.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedClipId(clip.id);
+                      onSelectScene(clip.id);
+                      setIsPlaying(false);
+                      setProgressPct(0);
+                    }}
+                    className={`inline-flex items-center gap-2 text-sm font-medium px-4 py-2.5 transition-colors min-h-[44px] ${
+                      active
+                        ? 'text-[#E11B1B] bg-white/5 border border-[#E11B1B]/60'
+                        : 'text-[#F5F5F5] hover:text-[#E11B1B] border border-white/15'
+                    }`}
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
+                    <span>{clip.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : activeVideoUrl ? (
+            <button
+              type="button"
+              onClick={togglePlay}
+              className="inline-flex items-center gap-2.5 text-sm sm:text-base font-medium text-[#E11B1B] hover:text-[#F5F5F5] transition-colors py-2 min-h-[44px]"
             >
-              <button
-                type="button"
-                onClick={() => toggleReveal(item.id)}
-                aria-expanded={isOpen}
-                aria-label={`${
-                  isOpen ? 'Ocultar' : 'Desclasificar'
-                } ${item.tag}`}
-                className="text-left w-full h-full flex flex-col justify-between focus-visible:outline-[#FF1A17]"
-              >
-                <div>
-                  {/* Encabezado del expediente */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#0B0B0B] pb-4 mb-6">
-                    <span className="font-body text-xs sm:text-sm font-bold tracking-[0.14em] uppercase text-[#FF1A17]">
-                      {item.tag}
-                    </span>
-                    <span className="font-body text-xs uppercase tracking-[0.16em] text-[#0B0B0B]/70">
-                      {isOpen ? 'Desclasificado' : 'Censurado'}
-                    </span>
-                  </div>
+              {isPlaying ? (
+                <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              )}
+              <span>
+                {isPlaying ? 'Pausar pieza' : `${currentCase.actionLabel} ↗`}
+              </span>
+            </button>
+          ) : null}
+        </div>
 
-                  {/* Nombre de cliente con barra negra de censura */}
-                  <div className="relative inline-block mb-6 overflow-hidden">
-                    <span className="font-body text-sm font-bold uppercase tracking-[0.18em] text-[#0B0B0B] px-1">
-                      {item.client}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-0 bg-[#0B0B0B] transition-transform duration-300 ease-out origin-right ${
-                        isOpen
-                          ? 'scale-x-0'
-                          : 'scale-x-100 group-hover:scale-x-0 group-focus-within:scale-x-0'
-                      }`}
-                    />
-                  </div>
+        {/* Columna derecha: video vertical real con barra minimalista roja o estado vacío con personajes */}
+        <div className="lg:col-span-6 flex flex-col items-center lg:items-end">
+          {activeVideoUrl ? (
+            <div className="w-full max-w-[340px] space-y-3">
+              <video
+                ref={videoRef}
+                key={activeVideoUrl}
+                controls
+                playsInline
+                preload="metadata"
+                poster={currentCase.poster}
+                src={activeVideoUrl}
+                onPlay={() => setIsPlaying(true)}
+                onPause={() => setIsPlaying(false)}
+                onEnded={() => setIsPlaying(false)}
+                onTimeUpdate={(e) => {
+                  const vid = e.currentTarget;
+                  if (vid.duration > 0) {
+                    setProgressPct((vid.currentTime / vid.duration) * 100);
+                  }
+                }}
+                className="w-full aspect-[9/16] max-h-[500px] bg-black object-contain"
+              />
 
-                  {/* Titular del caso con barras negras de censura */}
-                  <div className="relative mb-6">
-                    <h3 className="font-display text-3xl sm:text-4xl md:text-[2.65rem] leading-[0.95] text-[#0B0B0B]">
-                      {item.headline}
-                    </h3>
-                    <div
-                      aria-hidden="true"
-                      className={`absolute inset-0 flex flex-col justify-between gap-2 py-1 transition-transform duration-300 ease-out origin-left ${
-                        isOpen
-                          ? 'scale-x-0'
-                          : 'scale-x-100 group-hover:scale-x-0 group-focus-within:scale-x-0'
-                      }`}
-                    >
-                      <span className="block h-1/3 w-full bg-[#0B0B0B]" />
-                      <span className="block h-1/3 w-[88%] bg-[#0B0B0B]" />
-                      <span className="block h-1/3 w-[64%] bg-[#0B0B0B]" />
-                    </div>
-                  </div>
-                </div>
+              {/* Barra minimalista de progreso roja inspirada en el mockup 2 */}
+              <div className="flex items-center gap-3 px-1">
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
+                  className="text-[#F5F5F5] hover:text-[#E11B1B] transition-colors p-1 min-w-[36px] min-h-[36px] flex items-center justify-center"
+                >
+                  {isPlaying ? (
+                    <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                  )}
+                </button>
 
-                {/* Objetivo y reacción del público */}
-                <div className="space-y-4 pt-4 border-t-2 border-[#0B0B0B]/15">
-                  <div className="relative overflow-hidden">
-                    <p className="font-body text-base md:text-lg text-[#0B0B0B] font-medium leading-snug">
-                      {item.objective}
-                    </p>
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-0 bg-[#0B0B0B] transition-transform duration-300 delay-75 ease-out origin-right ${
-                        isOpen
-                          ? 'scale-x-0'
-                          : 'scale-x-100 group-hover:scale-x-0 group-focus-within:scale-x-0'
-                      }`}
-                    />
-                  </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={progressPct}
+                  onChange={handleScrub}
+                  aria-label="Progreso de reproducción"
+                  className="w-full accent-[#E11B1B] h-1 bg-white/25 cursor-pointer"
+                />
+              </div>
+            </div>
+          ) : (
+            /* Estado sin archivo de video aún para KFC: muestra objeto real + personajes (regla UX estados vacíos) */
+            <div className="w-full max-w-[440px] bg-[#111111]/85 p-6 sm:p-8 flex flex-col items-center text-center gap-4">
+              <img
+                src={currentCase.poster}
+                alt="Cinta MiniDV KFC × Dayron Moreno"
+                className="w-56 h-auto object-contain opacity-90"
+              />
+              <div className="flex items-center justify-center gap-2 pt-2">
+                <TachonCharacter pose="observing" className="w-24 h-auto" />
+                <CorbataCharacter pose="floating" className="w-20 h-auto" />
+              </div>
+              <p className="text-sm text-[#D4D4D4] max-w-xs leading-relaxed">
+                Aquí va el corte final de KFC × Dayron Moreno. Todavía falta subir su archivo <span className="text-[#F5F5F5] font-medium">.mp4</span> a <span className="text-[#E11B1B]">public/media/</span>.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
 
-                  <div className="relative flex items-start gap-2.5 overflow-hidden">
-                    <LambdaMark
-                      color="#FF1A17"
-                      className="w-4 h-4 mt-1 shrink-0"
-                    />
-                    <p className="font-marker text-lg md:text-xl text-[#FF1A17] leading-snug">
-                      {item.buzz}
-                    </p>
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-0 bg-[#0B0B0B] transition-transform duration-300 delay-100 ease-out origin-left ${
-                        isOpen
-                          ? 'scale-x-0'
-                          : 'scale-x-100 group-hover:scale-x-0 group-focus-within:scale-x-0'
-                      }`}
-                    />
-                  </div>
-                </div>
-              </button>
-            </article>
-          );
-        })}
+      {/* Pie inferior del caso: Pásala ↗ · Siguiente jugada → · CTA Tengo un proyecto ↗ */}
+      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-5 md:px-10 pt-4 pb-10 border-t border-white/10">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-sm">
+          <div className="flex flex-wrap items-center gap-6">
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              className="inline-flex items-center gap-1.5 text-[#F5F5F5] hover:text-[#E11B1B] transition-colors min-h-[44px]"
+            >
+              {copiedSlug === currentCase.slug ? (
+                <>
+                  <Check className="w-4 h-4 text-[#E11B1B]" aria-hidden="true" />
+                  <span>Enlace copiado</span>
+                </>
+              ) : (
+                <span>Pásala ↗</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNextCase}
+              className="inline-flex items-center gap-1.5 font-medium text-[#F5F5F5] hover:text-[#E11B1B] transition-colors min-h-[44px]"
+            >
+              <span>Siguiente jugada →</span>
+            </button>
+          </div>
+
+          <a
+            href="#contacto"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="inline-flex items-center gap-2 font-medium text-[#F5F5F5] hover:text-[#E11B1B] transition-colors min-h-[44px]"
+          >
+            <span className="text-[#A3A3A3]">¿Quieres una jugada así?</span>
+            <span className="text-[#E11B1B]">Tengo un proyecto ↗</span>
+          </a>
+        </div>
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 {
   "name": "MALA FAMA",
-  "description": "Laboratorio creativo colombiano. Estrategias que venden y dan que hablar.",
+  "description": "Creatividad al servicio de otros proyectos. Campañas híbridas en calle y digital. Que hablen.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

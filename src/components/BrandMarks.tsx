@@ -1,192 +1,124 @@
 import React from 'react';
 
 interface LogoProps {
-  color?: string;
   className?: string;
+  inkColor?: string;
+  slashColor?: string;
 }
 
 /**
- * Logo oficial vectorial MALA / FAMA en dos líneas,
- * tipografía geométrica pesada y angular con las 4 A sin travesaño (Λ).
+ * Logotipo oficial MALA FAMA:
+ * Sans-serif geométrica fuerte en blanco (#F5F5F5) atravesada por un brochazo
+ * graffiti rojo intenso (#E11B1B) con cerdas secas y salpicadura fiel al mockup.
  */
 export const MalaFamaLogo: React.FC<LogoProps> = ({
-  color = '#0B0B0B',
-  className = 'w-full h-auto',
+  className = 'w-24 h-auto',
+  inkColor = '#F5F5F5',
+  slashColor = '#E11B1B',
 }) => {
   return (
     <svg
-      viewBox="0 0 640 310"
+      viewBox="0 0 440 205"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label="MALA FAMA"
       className={className}
     >
-      {/* LÍNEA 1: M Λ L Λ */}
-      {/* M */}
-      <path
-        d="M12 142V14H66L100 84L134 14H188V142H144V64L114 126H86L56 64V142H12Z"
-        fill={color}
-      />
-      {/* Λ (A1) */}
-      <path
-        d="M204 142L262 14H312L370 142H320L287 64L254 142H204Z"
-        fill={color}
-      />
-      {/* L */}
-      <path
-        d="M384 14H432V104H494V142H384V14Z"
-        fill={color}
-      />
-      {/* Λ (A2) */}
-      <path
-        d="M492 142L550 14H600L636 142H586L574 64L542 142H492Z"
-        fill={color}
-      />
+      {/* M A L A */}
+      <text
+        x="220"
+        y="90"
+        textAnchor="middle"
+        fill={inkColor}
+        style={{
+          fontFamily: '"Inter", -apple-system, sans-serif',
+          fontWeight: 700,
+          fontSize: '96px',
+          letterSpacing: '-0.055em',
+        }}
+      >
+        MALA
+      </text>
 
-      {/* LÍNEA 2: F Λ M Λ */}
-      {/* F */}
+      {/* F A M A */}
+      <text
+        x="220"
+        y="180"
+        textAnchor="middle"
+        fill={inkColor}
+        style={{
+          fontFamily: '"Inter", -apple-system, sans-serif',
+          fontWeight: 700,
+          fontSize: '96px',
+          letterSpacing: '-0.055em',
+        }}
+      >
+        FAMA
+      </text>
+
+      {/* Brochazo graffiti rojo grueso y texturizado atravesando MALA */}
       <path
-        d="M12 296V168H154V206H60V222H136V258H60V296H12Z"
-        fill={color}
+        d="M16 74C108 56 232 41 392 27L426 24L412 37C300 49 162 67 28 91L8 84L16 74Z"
+        fill={slashColor}
       />
-      {/* Λ (A3) */}
+      {/* Cerdas secas en puntas e irregularidad de pincel */}
       <path
-        d="M150 296L208 168H258L316 296H266L233 218L200 296H150Z"
-        fill={color}
+        d="M4 80L64 68M12 89L114 73M278 36L432 19M316 44L422 33M92 59L236 43"
+        stroke={slashColor}
+        strokeWidth="4.2"
+        strokeLinecap="round"
       />
-      {/* M */}
-      <path
-        d="M328 296V168H382L416 238L450 168H504V296H460V218L430 280H402L372 218V296H328Z"
-        fill={color}
-      />
-      {/* Λ (A4) */}
-      <path
-        d="M506 296L564 168H614L636 296H586L576 218L556 296H506Z"
-        fill={color}
-      />
+      <circle cx="431" cy="25" r="2.2" fill={slashColor} />
+      <circle cx="418" cy="39" r="1.7" fill={slashColor} />
+      <circle cx="15" cy="95" r="2.1" fill={slashColor} />
     </svg>
   );
 };
 
 /**
- * Símbolo Λ sin travesaño para viñetas, indicadores y acentos.
+ * Caligrafía graffiti roja "Ráyalo." idéntica a la lámina de referencia.
  */
-export const LambdaMark: React.FC<{
-  color?: string;
-  className?: string;
-}> = ({ color = '#FFF0D4', className = 'w-4 h-4' }) => (
+export const RayaloGraffiti: React.FC<{ className?: string }> = ({
+  className = 'w-32 h-auto',
+}) => (
   <svg
-    viewBox="0 0 24 24"
+    viewBox="0 0 220 82"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
+    role="img"
+    aria-label="Ráyalo."
     className={className}
   >
-    <path d="M2 21L9.8 3H14.2L22 21H17L12 8.8L7 21H2Z" fill={color} />
+    {/* Letra graffiti Ráyalo. hecha a pincel rojo */}
+    <text
+      x="16"
+      y="48"
+      fill="#E11B1B"
+      transform="rotate(-7 16 48)"
+      style={{
+        fontFamily: '"Inter", -apple-system, sans-serif',
+        fontWeight: 700,
+        fontStyle: 'italic',
+        fontSize: '40px',
+        letterSpacing: '-0.03em',
+      }}
+    >
+      Ráyalo.
+    </text>
+    {/* Trazo seco subrayado */}
+    <path
+      d="M14 66C66 56 128 48 188 47"
+      stroke="#E11B1B"
+      strokeWidth="4.5"
+      strokeLinecap="round"
+    />
+    <path
+      d="M28 71C78 62 122 57 170 54"
+      stroke="#E11B1B"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeOpacity="0.7"
+    />
   </svg>
 );
-
-/**
- * Patrón repetido de Λ sin travesaño para bordes y divisores.
- */
-export const LambdaBorderPattern: React.FC<{
-  fill?: string;
-  bg?: string;
-  className?: string;
-}> = ({ fill = '#0B0B0B', bg = 'transparent', className = 'w-full h-7' }) => {
-  const patternId = React.useId();
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={className}
-      preserveAspectRatio="none"
-    >
-      <defs>
-        <pattern
-          id={patternId}
-          width="36"
-          height="28"
-          patternUnits="userSpaceOnUse"
-        >
-          {bg !== 'transparent' && (
-            <rect width="36" height="28" fill={bg} />
-          )}
-          <path
-            d="M2 28L15 2H21L34 28H26.5L18 10L9.5 28H2Z"
-            fill={fill}
-          />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
-    </svg>
-  );
-};
-
-/**
- * Trazo de grafiti con punta afilada para tachar o subrayar palabras clave.
- */
-export const GraffitiStroke: React.FC<{
-  variant?: 'underline' | 'strike' | 'slash';
-  color?: string;
-  className?: string;
-}> = ({ variant = 'underline', color = '#FFF0D4', className = '' }) => {
-  if (variant === 'strike') {
-    return (
-      <svg
-        viewBox="0 0 280 42"
-        fill="none"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className={`pointer-events-none ${className}`}
-      >
-        <path
-          d="M3 24C52 19 130 13 212 16C240 17 262 19 277 15C242 22 168 25 94 27C52 28 21 31 6 33L3 24Z"
-          fill={color}
-        />
-        <path
-          d="M16 18L265 11L274 14L20 22Z"
-          fill={color}
-          opacity="0.85"
-        />
-      </svg>
-    );
-  }
-
-  if (variant === 'slash') {
-    return (
-      <svg
-        viewBox="0 0 300 46"
-        fill="none"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className={`pointer-events-none ${className}`}
-      >
-        <path
-          d="M4 34C64 25 148 16 296 7C254 18 170 28 74 37C41 40 18 42 5 41L4 34Z"
-          fill={color}
-        />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      viewBox="0 0 260 28"
-      fill="none"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`pointer-events-none ${className}`}
-    >
-      <path
-        d="M2 18C55 12 142 7 258 10C214 16 135 19 42 23C20 24 8 25 3 24L2 18Z"
-        fill={color}
-      />
-      <path
-        d="M190 7L254 8L244 13L182 11Z"
-        fill={color}
-      />
-    </svg>
-  );
-};
