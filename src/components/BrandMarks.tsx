@@ -1,21 +1,49 @@
 import React from 'react';
 
+export interface NormalizedStroke {
+  points: Array<{ x: number; y: number }>;
+}
+
 interface LogoProps {
   className?: string;
   inkColor?: string;
   slashColor?: string;
+  visitorStrokes?: NormalizedStroke[];
+}
+
+function buildSvgPathFromNormalized(strokes: NormalizedStroke[]): string[] {
+  // Mapeamos los trazos normalizados (0..1) exactamente sobre el área de "MALA" (y entre 26 y 92),
+  // dejando "FAMA" (y: 112..182) limpia y legible.
+  return strokes
+    .filter((s) => s.points.length >= 2)
+    .map((s) => {
+      const mapped = s.points.map((pt) => {
+        const x = 18 + pt.x * 404;
+        const y = 32 + pt.y * 54;
+        return `${x.toFixed(1)} ${y.toFixed(1)}`;
+      });
+      return `M ${mapped[0]} L ${mapped.slice(1).join(' L ')}`;
+    });
 }
 
 /**
  * Logotipo oficial MALA FAMA:
- * Sans-serif geométrica fuerte en blanco (#F5F5F5) atravesada por un brochazo
- * graffiti rojo intenso (#E11B1B) con cerdas secas y salpicadura fiel al mockup.
+ * Conserva su peso original (700) y proporción.
+ * - Si recibe `visitorStrokes` (trazo manual del visitante al revelar desde la intro),
+ *   acomoda ese trazo real sobre MALA y deja FAMA legible.
+ * - Al saltar intro, en vista estática o en cabecera/pie, usa el brochazo rojo oficial.
  */
 export const MalaFamaLogo: React.FC<LogoProps> = ({
   className = 'w-24 h-auto',
-  inkColor = '#F5F5F5',
-  slashColor = '#E11B1B',
+  inkColor = '#F6F2EA',
+  slashColor = '#FF1A17',
+  visitorStrokes,
 }) => {
+  const customPaths =
+    visitorStrokes && visitorStrokes.length > 0
+      ? buildSvgPathFromNormalized(visitorStrokes)
+      : [];
+
   return (
     <svg
       viewBox="0 0 440 205"
@@ -57,68 +85,76 @@ export const MalaFamaLogo: React.FC<LogoProps> = ({
         FAMA
       </text>
 
-      {/* Brochazo graffiti rojo grueso y texturizado atravesando MALA */}
-      <path
-        d="M16 74C108 56 232 41 392 27L426 24L412 37C300 49 162 67 28 91L8 84L16 74Z"
-        fill={slashColor}
-      />
-      {/* Cerdas secas en puntas e irregularidad de pincel */}
-      <path
-        d="M4 80L64 68M12 89L114 73M278 36L432 19M316 44L422 33M92 59L236 43"
-        stroke={slashColor}
-        strokeWidth="4.2"
-        strokeLinecap="round"
-      />
-      <circle cx="431" cy="25" r="2.2" fill={slashColor} />
-      <circle cx="418" cy="39" r="1.7" fill={slashColor} />
-      <circle cx="15" cy="95" r="2.1" fill={slashColor} />
+      {customPaths.length > 0 ? (
+        <g>
+          {customPaths.map((d, idx) => (
+            <path
+              key={idx}
+              d={d}
+              stroke={slashColor}
+              strokeWidth="18"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.96"
+            />
+          ))}
+        </g>
+      ) : (
+        <g>
+          {/* Brochazo oficial rojo (#FF1A17) atravesando MALA */}
+          <path
+            d="M16 74C108 56 232 41 392 27L426 24L412 37C300 49 162 67 28 91L8 84L16 74Z"
+            fill={slashColor}
+          />
+          <path
+            d="M4 80L64 68M12 89L114 73M278 36L432 19M316 44L422 33M92 59L236 43"
+            stroke={slashColor}
+            strokeWidth="4.2"
+            strokeLinecap="round"
+          />
+          <circle cx="431" cy="25" r="2.2" fill={slashColor} />
+          <circle cx="418" cy="39" r="1.7" fill={slashColor} />
+          <circle cx="15" cy="95" r="2.1" fill={slashColor} />
+        </g>
+      )}
     </svg>
   );
 };
 
 /**
- * Caligrafía graffiti roja "Ráyalo." idéntica a la lámina de referencia.
+ * Caligrafía roja "Ráyalo." sobre la fachada al ofrecer el marcador.
  */
 export const RayaloGraffiti: React.FC<{ className?: string }> = ({
-  className = 'w-32 h-auto',
+  className = 'w-28 h-auto',
 }) => (
   <svg
-    viewBox="0 0 220 82"
+    viewBox="0 0 210 74"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     role="img"
     aria-label="Ráyalo."
     className={className}
   >
-    {/* Letra graffiti Ráyalo. hecha a pincel rojo */}
     <text
-      x="16"
-      y="48"
-      fill="#E11B1B"
-      transform="rotate(-7 16 48)"
+      x="12"
+      y="44"
+      fill="#FF1A17"
+      transform="rotate(-4 12 44)"
       style={{
         fontFamily: '"Inter", -apple-system, sans-serif',
-        fontWeight: 700,
+        fontWeight: 500,
         fontStyle: 'italic',
-        fontSize: '40px',
+        fontSize: '36px',
         letterSpacing: '-0.03em',
       }}
     >
       Ráyalo.
     </text>
-    {/* Trazo seco subrayado */}
     <path
-      d="M14 66C66 56 128 48 188 47"
-      stroke="#E11B1B"
-      strokeWidth="4.5"
+      d="M14 58C64 52 122 46 176 45"
+      stroke="#FF1A17"
+      strokeWidth="3.5"
       strokeLinecap="round"
-    />
-    <path
-      d="M28 71C78 62 122 57 170 54"
-      stroke="#E11B1B"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeOpacity="0.7"
     />
   </svg>
 );

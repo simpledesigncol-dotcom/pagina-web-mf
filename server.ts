@@ -69,32 +69,36 @@ async function startServer() {
   const port = Number(process.env.PORT || 3000);
   const isProd = process.env.NODE_ENV === 'production';
 
-  // Endpoint operativo del Acta de Cierre (/api/contact)
+  // Canal de contacto real de MALA FAMA (/api/contact)
   app.post('/api/contact', (req, res) => {
     if (req.query.simulateError === '1') {
       res.status(503).json({
         ok: false,
         error:
-          'No pudimos sellar el acta en este intento. Tus datos siguen intactos para reintentar.',
+          'No pudimos enviar el mensaje en este intento. Tus datos siguen intactos para reintentar.',
       });
       return;
     }
 
-    const problem =
-      typeof req.body?.problem === 'string'
-        ? req.body.problem.trim()
-        : typeof req.body?.intent === 'string'
-          ? req.body.intent.trim()
-          : typeof req.body?.goal === 'string'
-            ? req.body.goal.trim()
-            : '';
+    const intent =
+      typeof req.body?.intent === 'string' ? req.body.intent.trim() : '';
+    const sourceProject =
+      typeof req.body?.sourceProject === 'string'
+        ? req.body.sourceProject.trim()
+        : '';
+    const message =
+      typeof req.body?.message === 'string'
+        ? req.body.message.trim()
+        : typeof req.body?.problem === 'string'
+          ? req.body.problem.trim()
+          : '';
     const contact =
       typeof req.body?.contact === 'string' ? req.body.contact.trim() : '';
 
-    if (problem.length < 4) {
+    if (message.length < 4 && intent.length < 4) {
       res.status(400).json({
         ok: false,
-        error: 'Cuéntanos en pocas palabras qué tienes entre manos.',
+        error: 'Escribe un mensaje breve para que Majo sepa qué necesitas.',
       });
       return;
     }
@@ -110,6 +114,8 @@ async function startServer() {
     res.status(200).json({
       ok: true,
       actaId: `MF-${Date.now().toString(36).toUpperCase()}`,
+      intent: intent || null,
+      sourceProject: sourceProject || null,
       receivedAt: new Date().toISOString(),
     });
   });

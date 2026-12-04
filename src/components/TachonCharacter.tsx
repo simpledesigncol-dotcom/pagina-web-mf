@@ -1,7 +1,7 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 
-export type TachonPose = 'slashing' | 'offering' | 'lifting_corner' | 'observing';
+export type TachonPose = 'offering' | 'smiling' | 'circling';
 
 interface TachonCharacterProps {
   pose?: TachonPose;
@@ -16,163 +16,313 @@ function clamp(v: number, min: number, max: number): number {
 
 /**
  * <TachonCharacter />
- * Personaje marcador rojo (#E11B1B) estilizado exactamente como en los mockups:
- * cuerpo de pincelada roja texturizada con puntas secas, ojos blancos/crema con pupila móvil,
- * brazos negros, tenis con puntera blanca y marcador negro grueso con punta roja.
+ * Fidelidad al boceto 04-tachon.webp en capas coordinadas animables:
+ * - Cuerpo pincelada roja (#FF1A17) con cola seca a la izquierda
+ * - Ojos blanco cálido (#F6F2EA), párpados con parpadeo orgánico y pupilas dirigibles
+ * - Boca asimétrica (cambia a sonrisa amplia al completar el trazo)
+ * - Piernas y tenis clásicos blanco/negro apoyados sobre la superficie
+ * - Brazos y manos en agarre del marcador negro gigante con punta biselada roja
  */
 export const TachonCharacter: React.FC<TachonCharacterProps> = ({
-  pose = 'slashing',
-  className = 'w-56 h-auto',
+  pose = 'offering',
+  className = 'w-64 h-auto',
   lookOffset = { x: 0, y: 0 },
-  alt = 'Personaje marcador rojo de MALA FAMA',
+  alt = 'El Tachón sosteniendo su marcador rojo',
 }) => {
-  const px = clamp(lookOffset.x, -1, 1) * 4.5;
+  const prefersReduced = useReducedMotion();
+  const [blinking, setBlinking] = useState(false);
+
+  useEffect(() => {
+    if (prefersReduced) return;
+    let timeoutId: number;
+    const scheduleBlink = () => {
+      const wait = 2600 + Math.random() * 2400;
+      timeoutId = window.setTimeout(() => {
+        setBlinking(true);
+        window.setTimeout(() => {
+          setBlinking(false);
+          scheduleBlink();
+        }, 130);
+      }, wait);
+    };
+    scheduleBlink();
+    return () => window.clearTimeout(timeoutId);
+  }, [prefersReduced]);
+
+  const px = clamp(lookOffset.x, -1, 1) * 5;
   const py = clamp(lookOffset.y, -1, 1) * 3.5;
 
-  const isLifting = pose === 'lifting_corner';
-  const isSlashing = pose === 'slashing';
+  if (pose === 'circling') {
+    // Vista de Contacto (02-escenas abajo derecha): cuerpo rojo asomado apuntando al óvalo y zapatillas mínimas
+    return (
+      <motion.svg
+        viewBox="0 0 240 165"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        role="img"
+        aria-label={alt}
+        className={`select-none ${className}`}
+        initial={prefersReduced ? false : { opacity: 0, x: 16 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.3 }}
+      >
+        {/* Silueta pincelada roja inclinada hacia la izquierda */}
+        <g transform="rotate(-8 155 72)">
+          <path
+            d="M84 48L228 32L224 98L86 108C74 109 68 95 72 80L84 48Z"
+            fill="#FF1A17"
+          />
+          <path
+            d="M214 40H236M210 58H238M212 78H234M208 92H230"
+            stroke="#FF1A17"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          {/* Ojos blancos mirando al óvalo izquierdo */}
+          <path d="M114 57C115 73 132 78 145 73C151 70 153 62 152 55L114 57Z" fill="#F6F2EA" />
+          <circle cx={126 + px * 0.4} cy={63 + py * 0.4} r="6.2" fill="#0B0B0B" />
+          <path d="M155 55C156 71 173 76 186 71C192 68 194 60 193 53L155 55Z" fill="#F6F2EA" />
+          <circle cx={167 + px * 0.4} cy={61 + py * 0.4} r="6.2" fill="#0B0B0B" />
+          <path d="M108 56L196 50" stroke="#0B0B0B" strokeWidth="4" strokeLinecap="round" />
+          <path d="M138 86C150 93 166 91 176 83" stroke="#0B0B0B" strokeWidth="3.4" strokeLinecap="round" />
+        </g>
+
+        {/* Marcador negro apuntando a la izquierda al óvalo rojo */}
+        <motion.g
+          transform="rotate(42 64 88)"
+          animate={prefersReduced ? undefined : { x: [0, -4, 0] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          <rect x="46" y="42" width="24" height="72" rx="6" fill="#181818" stroke="#F6F2EA" strokeWidth="1.5" />
+          <line x1="46" y1="100" x2="70" y2="100" stroke="#F6F2EA" strokeWidth="1.5" />
+          <polygon points="50,114 66,114 62,128 54,128" fill="#FF1A17" />
+        </motion.g>
+
+        {/* Zapatillas blancas mínimas sobre línea inferior como en 02-escenas */}
+        <path d="M108 156C112 141 138 141 142 156H108Z" stroke="#F6F2EA" strokeWidth="2.2" fill="#0B0B0B" />
+        <path d="M114 152H136" stroke="#F6F2EA" strokeWidth="2" />
+        <path d="M170 156C174 141 200 141 204 156H170Z" stroke="#F6F2EA" strokeWidth="2.2" fill="#0B0B0B" />
+        <path d="M176 152H198" stroke="#F6F2EA" strokeWidth="2" />
+      </motion.svg>
+    );
+  }
+
+  const isSmiling = pose === 'smiling';
 
   return (
     <motion.svg
-      viewBox="0 0 300 250"
+      viewBox="0 0 340 270"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label={alt}
       className={`select-none ${className}`}
-      initial={false}
-      animate={
-        isSlashing
-          ? { x: [0, 3, 0], y: [0, -3, 0] }
-          : isLifting
-            ? { y: [0, -4, 0] }
-            : { y: [0, -4, 0] }
-      }
-      transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      initial={prefersReduced ? false : { opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
     >
-      {/* Piernas y tenis clásicos blanco/negro */}
+      {/* CAPA 1: Piernas y tenis apoyados en el borde de la fachada */}
       <g>
+        {/* Pierna izquierda extendida */}
         <path
-          d={isLifting ? 'M108 162L86 210' : 'M116 158L104 214'}
+          d="M126 168L92 224"
           stroke="#111111"
           strokeWidth="12"
           strokeLinecap="round"
         />
+        {/* Tenis izquierdo */}
         <path
-          d={isLifting ? 'M60 214C66 198 86 196 98 206L100 220H60Z' : 'M78 218C84 202 104 200 116 210L118 224H78Z'}
+          d="M66 232C70 212 96 208 110 220L113 236H64Z"
           fill="#111111"
-          stroke="#F5F5F5"
-          strokeWidth="2"
+          stroke="#F6F2EA"
+          strokeWidth="2.2"
         />
         <path
-          d={isLifting ? 'M64 215C68 206 78 205 84 209L82 218H64Z' : 'M82 219C86 210 96 209 102 213L100 222H82Z'}
-          fill="#F5F5F5"
+          d="M67 232C71 221 82 219 90 225L88 235H66Z"
+          fill="#F6F2EA"
         />
+        <path d="M63 238H114" stroke="#F6F2EA" strokeWidth="3.5" strokeLinecap="round" />
 
+        {/* Pierna derecha flexionada */}
         <path
-          d={isLifting ? 'M162 158L182 208' : 'M174 156L194 214'}
+          d="M176 166L194 194L174 224"
           stroke="#111111"
           strokeWidth="12"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
+        {/* Tenis derecho */}
         <path
-          d={isLifting ? 'M176 214C182 198 202 196 216 206L218 220H176Z' : 'M186 218C192 202 212 200 226 210L228 224H186Z'}
+          d="M164 232C168 212 194 208 212 220L215 236H162Z"
           fill="#111111"
-          stroke="#F5F5F5"
-          strokeWidth="2"
+          stroke="#F6F2EA"
+          strokeWidth="2.2"
         />
         <path
-          d={isLifting ? 'M200 215C203 207 211 206 215 211L216 218H200Z' : 'M210 219C213 211 221 210 225 215L226 222H210Z'}
-          fill="#F5F5F5"
+          d="M192 232C195 221 205 220 211 226L213 235H192Z"
+          fill="#F6F2EA"
         />
+        <path d="M161 238H216" stroke="#F6F2EA" strokeWidth="3.5" strokeLinecap="round" />
       </g>
 
-      {/* Cuerpo brochazo rojo #E11B1B con cola seca */}
-      <g transform={isLifting ? 'rotate(-10 140 120)' : 'rotate(-14 140 120)'}>
+      {/* CAPA 2: Cuerpo brochazo rojo (#FF1A17) con cola seca */}
+      <motion.g
+        transform="rotate(-12 155 128)"
+        animate={prefersReduced ? undefined : isSmiling ? { y: [0, -5, 0] } : { y: [0, -2.5, 0] }}
+        transition={{ duration: isSmiling ? 0.5 : 2.8, repeat: isSmiling ? 1 : Infinity, ease: 'easeInOut' }}
+      >
         <path
-          d="M44 96L212 72C225 70 232 82 228 96L214 146C210 159 198 166 184 166L50 162L62 147L26 144L48 131L18 125L44 114L22 106L54 99Z"
-          fill="#E11B1B"
+          d="M52 104L226 75C236 74 242 84 238 98L222 152C217 166 205 174 188 174L60 169L74 155L32 152L58 139L22 132L52 120L26 111L64 104Z"
+          fill="#FF1A17"
         />
+        {/* Cerdas secas del pincel */}
         <path
-          d="M6 113L42 110M12 124L48 122M8 136L40 134M18 148L52 146M24 100L56 97"
-          stroke="#E11B1B"
-          strokeWidth="3.5"
+          d="M8 122L48 117M14 134L54 131M10 146L46 144M24 158L62 155M30 107L64 104"
+          stroke="#FF1A17"
+          strokeWidth="3.6"
           strokeLinecap="round"
         />
 
-        {/* Ojos limpios expresivos */}
-        <path
-          d="M112 102C112 119 130 126 144 121C152 118 154 109 153 101L112 102Z"
-          fill="#F5F5F5"
-        />
-        <circle cx={136 + px} cy={109 + py} r="6.8" fill="#0A0A0A" />
-
-        <path
-          d="M155 100C156 117 174 124 189 118C197 115 199 106 197 97L155 100Z"
-          fill="#F5F5F5"
-        />
-        <circle cx={176 + px} cy={107 + py} r="6.8" fill="#0A0A0A" />
-
-        <path
-          d="M107 101L202 95"
-          stroke="#0A0A0A"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
-
-        {/* Sonrisa asimétrica */}
-        <path
-          d="M142 135C156 143 174 140 184 130"
-          stroke="#0A0A0A"
-          strokeWidth="3.8"
-          strokeLinecap="round"
-        />
-      </g>
-
-      {/* Brazos y marcador gigante según pose */}
-      {isLifting ? (
+        {/* CAPA 3: Ojos, pupilas móviles y párpados animados */}
         <g>
-          {/* Empujando el marcador hacia la esquina inferior derecha */}
+          {/* Ojo izquierdo */}
           <path
-            d="M178 124C196 130 208 138 214 148"
-            stroke="#111111"
-            strokeWidth="10"
-            strokeLinecap="round"
+            d="M126 105C126 125 147 132 162 126C170 123 173 113 171 103L126 105Z"
+            fill="#F6F2EA"
           />
-          <g transform="rotate(-32 222 152)">
-            <rect x="200" y="72" width="38" height="136" rx="10" fill="#181818" stroke="#F5F5F5" strokeWidth="1.5" />
-            <line x1="200" y1="184" x2="238" y2="184" stroke="#E11B1B" strokeWidth="4" />
-            <polygon points="209,208 229,208 224,228 214,228" fill="#E11B1B" />
-          </g>
+          <motion.circle
+            animate={{ cx: 152 + px, cy: 112 + py }}
+            transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+            r="7.5"
+            fill="#0B0B0B"
+          />
+          {/* Párpado izquierdo */}
+          <motion.rect
+            x="124"
+            y="99"
+            width="50"
+            height="32"
+            rx="4"
+            fill="#FF1A17"
+            initial={false}
+            animate={{ scaleY: blinking ? 1 : 0 }}
+            transition={{ duration: 0.08 }}
+            style={{ originY: 0 }}
+          />
+
+          {/* Ojo derecho */}
           <path
-            d="M168 148C184 156 198 162 208 160"
-            stroke="#111111"
-            strokeWidth="10"
+            d="M174 102C175 122 195 129 211 123C219 120 221 110 219 100L174 102Z"
+            fill="#F6F2EA"
+          />
+          <motion.circle
+            animate={{ cx: 197 + px, cy: 109 + py }}
+            transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+            r="7.5"
+            fill="#0B0B0B"
+          />
+          {/* Párpado derecho */}
+          <motion.rect
+            x="172"
+            y="96"
+            width="50"
+            height="32"
+            rx="4"
+            fill="#FF1A17"
+            initial={false}
+            animate={{ scaleY: blinking ? 1 : 0 }}
+            transition={{ duration: 0.08 }}
+            style={{ originY: 0 }}
+          />
+
+          {/* Ceja superior recta inclinada fiel a 04-tachon.webp */}
+          <path
+            d="M120 104L224 96"
+            stroke="#0B0B0B"
+            strokeWidth="4.8"
             strokeLinecap="round"
           />
         </g>
-      ) : (
-        <g>
-          {/* Sosteniendo el marcador inclinado listo para tachar */}
+
+        {/* CAPA 4: Boca — sonrisa asimétrica o sonrisa amplia al completar */}
+        {isSmiling ? (
+          <motion.path
+            d="M148 139C164 156 192 152 204 134C190 141 168 142 148 139Z"
+            fill="#0B0B0B"
+            stroke="#0B0B0B"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            initial={{ scale: 0.8 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: 0.2 }}
+          />
+        ) : (
           <path
-            d="M84 136C66 134 56 124 44 114"
-            stroke="#111111"
-            strokeWidth="10"
+            d="M153 141C168 150 189 147 199 135"
+            stroke="#0B0B0B"
+            strokeWidth="4"
             strokeLinecap="round"
           />
-          <g transform="rotate(24 226 118)">
-            <rect x="208" y="42" width="38" height="142" rx="10" fill="#181818" stroke="#F5F5F5" strokeWidth="1.5" />
-            <line x1="208" y1="158" x2="246" y2="158" stroke="#E11B1B" strokeWidth="4" />
-            <polygon points="217,184 237,184 232,204 222,204" fill="#E11B1B" />
-          </g>
-          <path
-            d="M188 126C202 126 212 120 218 112"
-            stroke="#111111"
-            strokeWidth="10"
-            strokeLinecap="round"
+        )}
+      </motion.g>
+
+      {/* CAPA 5: Brazos, agarre de dedos y marcador gigante ofreciendo el mango */}
+      <motion.g
+        animate={
+          prefersReduced
+            ? undefined
+            : pose === 'offering'
+              ? { rotate: [0, -3.5, 0], x: [0, -4, 0] }
+              : { rotate: 0, x: 0 }
+        }
+        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+        style={{ originX: '235px', originY: '130px' }}
+      >
+        {/* Brazo trasero hacia agarre superior del marcador */}
+        <path
+          d="M214 114C228 112 240 105 248 96"
+          stroke="#111111"
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+
+        {/* Cuerpo del marcador gigante negro con punta roja */}
+        <g transform="rotate(-22 254 140)">
+          <rect
+            x="232"
+            y="44"
+            width="42"
+            height="148"
+            rx="12"
+            fill="#141414"
+            stroke="#F6F2EA"
+            strokeWidth="1.6"
           />
+          <rect x="235" y="176" width="36" height="14" rx="2" fill="#1E1E1E" />
+          <line x1="232" y1="172" x2="274" y2="172" stroke="#F6F2EA" strokeWidth="1.6" />
+          {/* Punta biselada roja */}
+          <polygon points="241,192 265,192 261,218 245,212" fill="#FF1A17" />
         </g>
-      )}
+
+        {/* Brazo delantero + dedos agarrando el marcador */}
+        <path
+          d="M196 142C214 144 228 140 242 134"
+          stroke="#111111"
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+
+        {/* Dedos superiores abrazando el mango */}
+        <g fill="#111111" stroke="#F6F2EA" strokeWidth="1.6">
+          <rect x="249" y="84" width="16" height="8" rx="4" />
+          <rect x="252" y="93" width="16" height="8" rx="4" />
+          <rect x="254" y="102" width="14" height="8" rx="4" />
+          {/* Dedos inferiores */}
+          <rect x="234" y="124" width="17" height="8.5" rx="4" />
+          <rect x="237" y="133" width="17" height="8.5" rx="4" />
+          <rect x="240" y="142" width="15" height="8" rx="4" />
+        </g>
+      </motion.g>
     </motion.svg>
   );
 };

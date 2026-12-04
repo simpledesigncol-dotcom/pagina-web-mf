@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import { CaseSlug } from './data/content';
+import { CASES_LIST, CaseSlug } from './data/content';
+import { NormalizedStroke } from './components/BrandMarks';
 import { NavBar } from './components/NavBar';
 import { HeroSection } from './components/HeroSection';
-import { ServicesSection } from './components/ServicesSection';
+import { CampaignInsideSection } from './components/CampaignInsideSection';
 import { CasesSection } from './components/CasesSection';
-import { ProcessSection } from './components/ProcessSection';
 import { FooterContact } from './components/FooterContact';
-import { CorbataCharacter } from './components/CorbataCharacter';
 import { TachonCharacter } from './components/TachonCharacter';
 
-function parseDeepLinkedCase(): {
+function parseDeepLinkedState(): {
   caso: CaseSlug;
-  escena: string;
+  corte: string;
+  openPlayerDirectly: boolean;
   hasParam: boolean;
   isUnknownRoute: boolean;
 } {
@@ -19,40 +19,97 @@ function parseDeepLinkedCase(): {
   const isUnknownRoute = pathname !== '/';
 
   const params = new URLSearchParams(window.location.search);
-  const rawCaso = params.get('caso');
-  const rawEscena = params.get('escena') || '';
+  const rawSlug = params.get('proyecto') ?? params.get('caso');
+  const rawClip = params.get('corte') ?? params.get('escena') ?? '';
 
-  if (rawCaso === 'kfc' || rawCaso === 'pinilla' || rawCaso === 'pepe-y-roni') {
-    return { caso: rawCaso, escena: rawEscena, hasParam: true, isUnknownRoute };
+  const matchCase = CASES_LIST.find((c) => c.slug === rawSlug);
+  if (matchCase) {
+    const validClip =
+      matchCase.clips.find((cl) => cl.id === rawClip)?.id ??
+      matchCase.clips[0]?.id ??
+      '';
+    return {
+      caso: matchCase.slug,
+      corte: validClip,
+      openPlayerDirectly: true,
+      hasParam: true,
+      isUnknownRoute,
+    };
   }
-  return { caso: 'pepe-y-roni', escena: 'fila', hasParam: false, isUnknownRoute };
+
+  return {
+    caso: 'pepe-y-roni',
+    corte: 'fila',
+    openPlayerDirectly: false,
+    hasParam: false,
+    isUnknownRoute,
+  };
 }
 
-/**
- * MALA FAMA — Bloqueo de flujo real en Intro:
- * Mientras el usuario está en "Soluciones creativas 360°" (!enteredHero),
- * la web bloquea el avance hacia abajo hasta que raye la fachada o pulse "Saltar →".
- * Al desbloquear, aparece el hero MALA FAMA y se habilita todo el recorrido completo.
- */
 export default function App() {
-  const initial = parseDeepLinkedCase();
+  const initial = parseDeepLinkedState();
+
   const [enteredHero, setEnteredHero] = useState(initial.hasParam);
-  const [lockedNudge, setLockedNudge] = useState(0);
-  const [soundMuted, setSoundMuted] = useState(false);
+  const [enteredViaDraw, setEnteredViaDraw] = useState(false);
+  const [visitorStrokes, setVisitorStrokes] = useState<NormalizedStroke[]>([]);
+
+  // Sonido silenciado por defecto («Sonido solo si se activa»)
+  const [soundMuted, setSoundMuted] = useState(true);
+
   const [activeCase, setActiveCase] = useState<CaseSlug>(initial.caso);
-  const [activeScene, setActiveScene] = useState<string>(initial.escena);
+  const [activeClipId, setActiveClipId] = useState<string>(initial.corte);
+  const [playerOpen, setPlayerOpen] = useState<boolean>(initial.openPlayerDirectly);
+  const [sourceProject, setSourceProject] = useState<string | null>(null);
+  const [contactFocusTick, setContactFocusTick] = useState(0);
 
   useEffect(() => {
     if (!initial.hasParam) return;
     const t = window.setTimeout(() => {
-      document.getElementById('jugadas')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('proyectos')?.scrollIntoView({ behavior: 'smooth' });
     }, 150);
     return () => window.clearTimeout(t);
   }, [initial.hasParam]);
 
+  const scrollToElement = (id: string) => {
+    window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  };
+
+  const handleRevealStudio = (viaDraw: boolean, strokes?: NormalizedStroke[]) => {
+    setEnteredViaDraw(viaDraw);
+    setVisitorStrokes(viaDraw && strokes ? strokes : []);
+    setEnteredHero(true);
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleJumpFromNav = (sectionId: 'campana-por-dentro' | 'contacto') => {
+    if (!enteredHero) {
+      setEnteredViaDraw(false);
+      setVisitorStrokes([]);
+      setEnteredHero(true);
+    }
+    scrollToElement(sectionId);
+  };
+
+  const handleOpenPepeProject = () => {
+    setActiveCase('pepe-y-roni');
+    setActiveClipId('fila');
+    setPlayerOpen(false);
+    scrollToElement('proyectos');
+  };
+
+  const handleStartProjectContact = (projectName?: string) => {
+    if (projectName) {
+      setSourceProject(projectName);
+    }
+    setContactFocusTick((n) => n + 1);
+    scrollToElement('contacto');
+  };
+
   if (initial.isUnknownRoute) {
     return (
-      <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#F5F5F5] flex flex-col justify-between px-6 py-10">
+      <div className="min-h-[100dvh] bg-[#0B0B0B] text-[#F6F2EA] flex flex-col justify-between px-6 py-10">
         <NavBar
           entered={true}
           soundMuted={soundMuted}
@@ -60,19 +117,21 @@ export default function App() {
           onLogoClick={() => {
             window.location.href = '/';
           }}
+          onJumpToSection={(sectionId) => {
+            window.location.href = `/#${sectionId}`;
+          }}
         />
         <main className="mx-auto max-w-[780px] text-center pt-20 space-y-6">
-          <div className="flex items-center justify-center gap-4">
-            <TachonCharacter pose="slashing" className="w-36 sm:w-44 h-auto" />
-            <CorbataCharacter pose="floating" className="w-32 sm:w-36 h-auto" />
+          <div className="flex items-center justify-center">
+            <TachonCharacter pose="offering" className="w-40 sm:w-48 h-auto" />
           </div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[#E11B1B]">404</p>
-          <h1 className="text-3xl sm:text-5xl font-medium tracking-[-0.03em]">
+          <p className="text-xs tracking-[0.2em] text-[#FF1A17]">404</p>
+          <h1 className="text-3xl sm:text-5xl font-normal tracking-[-0.03em]">
             Alguien ya tachó esta página.
           </h1>
           <a
             href="/"
-            className="inline-flex items-center gap-2 bg-[#E11B1B] text-[#F5F5F5] text-sm font-medium px-6 py-3.5 hover:bg-[#c81515] transition-colors"
+            className="inline-flex items-center gap-2 bg-[#FF1A17] text-[#F6F2EA] text-sm font-normal px-6 py-3.5 hover:bg-[#df1613] transition-colors min-h-[44px]"
           >
             Volver al inicio →
           </a>
@@ -83,45 +142,52 @@ export default function App() {
   }
 
   return (
-    <div
-      className={`relative bg-[#0A0A0A] text-[#F5F5F5] ${
-        enteredHero ? 'min-h-screen' : 'h-[100dvh] overflow-hidden'
-      }`}
-    >
+    <div className="relative bg-[#0B0B0B] text-[#F6F2EA] min-h-screen">
       <NavBar
         entered={enteredHero}
         soundMuted={soundMuted}
         onToggleMute={() => setSoundMuted((prev) => !prev)}
         onLogoClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        onAttemptLockedNav={() => setLockedNudge((n) => n + 1)}
+        onJumpToSection={handleJumpFromNav}
       />
 
       <main>
         <HeroSection
           entered={enteredHero}
-          onEnterHero={() => {
-            setEnteredHero(true);
-            window.scrollTo({ top: 0 });
-          }}
+          enteredViaDraw={enteredViaDraw}
+          visitorStrokes={visitorStrokes}
+          onRevealStudio={handleRevealStudio}
+          onScrollToProjects={() => scrollToElement('proyectos')}
+          onStartProjectContact={() => handleStartProjectContact()}
           soundMuted={soundMuted}
-          lockedNudge={lockedNudge}
         />
 
         {enteredHero && (
           <>
-            <ServicesSection soundMuted={soundMuted} />
+            <CampaignInsideSection
+              soundMuted={soundMuted}
+              onOpenPepeProject={handleOpenPepeProject}
+            />
 
             <CasesSection
               soundMuted={soundMuted}
               activeCase={activeCase}
               onSelectCase={setActiveCase}
-              activeScene={activeScene}
-              onSelectScene={setActiveScene}
+              activeClipId={activeClipId}
+              onSelectClip={setActiveClipId}
+              playerOpen={playerOpen}
+              onTogglePlayer={setPlayerOpen}
+              onStartProjectFromCase={(clientName) =>
+                handleStartProjectContact(clientName)
+              }
             />
 
-            <ProcessSection />
-
-            <FooterContact soundMuted={soundMuted} />
+            <FooterContact
+              soundMuted={soundMuted}
+              sourceProject={sourceProject}
+              onClearSourceProject={() => setSourceProject(null)}
+              focusTrigger={contactFocusTick}
+            />
           </>
         )}
       </main>

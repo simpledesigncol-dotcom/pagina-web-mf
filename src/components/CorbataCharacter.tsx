@@ -1,7 +1,7 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 
-export type CorbataPose = 'floating' | 'stamping' | 'peeking';
+export type CorbataPose = 'peeking' | 'stamping';
 
 interface CorbataCharacterProps {
   pose?: CorbataPose;
@@ -11,17 +11,36 @@ interface CorbataCharacterProps {
 
 /**
  * <CorbataCharacter />
- * Personaje sello gris burócrata idéntico a los mockups oscuros:
- * forma flotante gris (#A3A3A3 / #8C8C8C), rizo arriba, corbata negra,
- * ojos pesados blancos y sello negro con base de goma roja (#E11B1B).
+ * Fidelidad a corbata-sellando.png y 02-escenas.png arriba-izquierda:
+ * Interviene EXCLUSIVAMENTE en la escena corporativa al hacer clic en «Ver plan mensual».
+ * Forma flotante gris, rizo superior, ojos pesados con párpados animables, corbata negra
+ * y sello negro con goma roja que golpea para soltar el símbolo «°».
  */
 export const CorbataCharacter: React.FC<CorbataCharacterProps> = ({
-  pose = 'floating',
+  pose = 'peeking',
   className = 'w-44 h-auto',
-  alt = 'Personaje sello gris de MALA FAMA',
+  alt = 'Nube corporativa con sello',
 }) => {
+  const prefersReduced = useReducedMotion();
+  const [blinking, setBlinking] = useState(false);
+
+  useEffect(() => {
+    if (prefersReduced) return;
+    let id: number;
+    const loop = () => {
+      id = window.setTimeout(() => {
+        setBlinking(true);
+        window.setTimeout(() => {
+          setBlinking(false);
+          loop();
+        }, 120);
+      }, 3100 + Math.random() * 2000);
+    };
+    loop();
+    return () => window.clearTimeout(id);
+  }, [prefersReduced]);
+
   const isStamping = pose === 'stamping';
-  const isPeeking = pose === 'peeking';
 
   return (
     <motion.svg
@@ -31,100 +50,107 @@ export const CorbataCharacter: React.FC<CorbataCharacterProps> = ({
       role="img"
       aria-label={alt}
       className={`select-none ${className}`}
-      initial={false}
-      animate={
-        isStamping
-          ? { y: [0, 10, -2, 0] }
-          : { y: [0, -7, 0] }
+      initial={prefersReduced ? false : { opacity: 0, y: -18 }}
+      animate={{ opacity: 1, y: isStamping ? [0, 8, 0] : [0, -5, 0] }}
+      transition={
+        prefersReduced
+          ? { duration: 0.01 }
+          : {
+              duration: isStamping ? 0.35 : 3.2,
+              repeat: isStamping ? 0 : Infinity,
+              ease: 'easeInOut',
+            }
       }
-      transition={{
-        duration: isStamping ? 0.5 : 3.1,
-        repeat: isStamping ? 0 : Infinity,
-        ease: 'easeInOut',
-      }}
     >
-      {/* Rizo superior estilo antena */}
+      {/* Rizo superior estilo humo */}
       <path
         d="M126 64C122 36 146 14 166 26C178 34 164 50 150 42C136 34 138 14 164 12"
-        stroke="#9CA3AF"
+        stroke="#8C8C8C"
         strokeWidth="5"
         strokeLinecap="round"
         fill="none"
       />
 
-      {/* Cuerpo gris suave con volumen editorial */}
+      {/* Cuerpo nube gris orgánico */}
       <path
-        d="M36 118C30 92 60 66 112 64C162 62 198 84 196 116C194 146 164 158 124 158C88 158 42 146 36 118Z"
-        fill="#9CA3AF"
+        d="M34 120C28 94 58 66 112 64C164 62 200 84 198 116C196 146 164 159 124 158C86 157 40 146 34 120Z"
+        fill="#8C8C8C"
       />
 
-      {/* Ojos pesados */}
+      {/* Ojos pesados blanco cálido + párpados */}
       <path
-        d="M74 102C75 119 92 125 108 119C115 116 117 107 116 100L74 102Z"
-        fill="#F5F5F5"
+        d="M72 102C73 119 90 125 106 119C113 116 115 107 114 100L72 102Z"
+        fill="#F6F2EA"
       />
-      <circle cx="96" cy="107" r="6" fill="#0A0A0A" />
+      <circle cx="94" cy="107" r="6" fill="#0B0B0B" />
+      <motion.rect
+        x="70"
+        y="97"
+        width="46"
+        height="27"
+        fill="#8C8C8C"
+        initial={false}
+        animate={{ scaleY: blinking ? 1 : 0 }}
+        transition={{ duration: 0.08 }}
+        style={{ originY: 0 }}
+      />
 
       <path
         d="M120 100C121 117 139 123 155 117C162 114 164 105 162 98L120 100Z"
-        fill="#F5F5F5"
+        fill="#F6F2EA"
       />
-      <circle cx="141" cy="105" r="6" fill="#0A0A0A" />
+      <circle cx="141" cy="105" r="6" fill="#0B0B0B" />
+      <motion.rect
+        x="118"
+        y="95"
+        width="46"
+        height="27"
+        fill="#8C8C8C"
+        initial={false}
+        animate={{ scaleY: blinking ? 1 : 0 }}
+        transition={{ duration: 0.08 }}
+        style={{ originY: 0 }}
+      />
 
+      {/* Cejas planas inclinadas */}
       <path
-        d="M70 101L117 99M119 98L165 96"
-        stroke="#0A0A0A"
-        strokeWidth="3.5"
+        d="M68 101L115 99M118 98L165 96"
+        stroke="#0B0B0B"
+        strokeWidth="3.8"
         strokeLinecap="round"
       />
 
       {/* Corbata negra */}
-      <polygon points="111,124 121,124 118,131 114,131" fill="#0A0A0A" />
-      <polygon points="114,131 118,131 124,158 116,168 108,158" fill="#0A0A0A" />
+      <polygon points="110,124 120,124 117,131 113,131" fill="#0B0B0B" />
+      <polygon points="113,131 117,131 123,157 115,167 107,157" fill="#0B0B0B" />
 
-      {/* Brazo y sello con base roja #E11B1B */}
-      {isStamping ? (
-        <g>
+      {/* Brazo y sello con base roja #FF1A17 */}
+      <motion.g
+        initial={false}
+        animate={isStamping ? { y: [0, 22, 6] } : { y: 0 }}
+        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <path
+          d="M188 118C208 114 218 110 226 102"
+          stroke="#8C8C8C"
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+        <g transform="rotate(14 226 94)">
+          <circle cx="226" cy="72" r="10" fill="#181818" />
+          <path d="M220 80H232L236 94H216Z" fill="#181818" />
+          <rect x="200" y="94" width="52" height="10" rx="2" fill="#181818" />
+          <rect x="202" y="104" width="48" height="6" rx="1" fill="#FF1A17" />
+        </g>
+        {isStamping && (
           <path
-            d="M188 118C208 116 218 124 224 134"
-            stroke="#9CA3AF"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <circle cx="226" cy="128" r="10" fill="#181818" />
-          <path d="M220 136H232L236 150H216Z" fill="#181818" />
-          <rect x="200" y="150" width="52" height="10" rx="2" fill="#181818" />
-          <rect x="202" y="160" width="48" height="6" rx="1" fill="#E11B1B" />
-          {/* Líneas de golpe */}
-          <path
-            d="M258 142L272 136M260 154L274 154M256 165L268 172"
-            stroke="#E11B1B"
+            d="M256 84L270 78M258 96L272 97M254 108L266 115"
+            stroke="#FF1A17"
             strokeWidth="3"
             strokeLinecap="round"
           />
-        </g>
-      ) : (
-        <g transform={isPeeking ? 'translate(-8, 10)' : 'translate(0, 0)'}>
-          <path
-            d="M184 118C204 112 214 96 220 84"
-            stroke="#9CA3AF"
-            strokeWidth="9"
-            strokeLinecap="round"
-          />
-          <g transform="rotate(14 224 84)">
-            <circle cx="224" cy="64" r="10" fill="#181818" />
-            <path d="M218 72H230L234 86H214Z" fill="#181818" />
-            <rect x="198" y="86" width="52" height="10" rx="2" fill="#181818" />
-            <rect x="200" y="96" width="48" height="6" rx="1" fill="#E11B1B" />
-          </g>
-          <path
-            d="M254 68L268 62M256 80L270 81"
-            stroke="#E11B1B"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-        </g>
-      )}
+        )}
+      </motion.g>
     </motion.svg>
   );
 };

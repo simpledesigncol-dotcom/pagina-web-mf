@@ -12,7 +12,7 @@ export const ROUTE_META: Record<string, RouteMeta> = {
     path: '/',
     title: 'MALA FAMA — Que hablen.',
     description:
-      'Dirección creativa · Bogotá. Campañas en calle, estrategia y producción audiovisual.',
+      'Dirección creativa para marcas, artistas y proyectos independientes. Campañas en calle y producción audiovisual.',
     ogImage: `${SITE_ORIGIN}/og/og-home.png`,
   },
 };
@@ -22,11 +22,12 @@ export function getRouteMeta(pathname: string): RouteMeta {
   return ROUTE_META[normalized] ?? ROUTE_META['/'];
 }
 
-export type CaseSlug = 'pepe-y-roni' | 'pinilla' | 'kfc';
+export type CaseSlug = 'pepe-y-roni' | 'kfc' | 'pinilla';
 
 export interface CaseVideoClip {
   id: string;
   label: string;
+  poster: string;
   videoUrl: string;
 }
 
@@ -34,14 +35,16 @@ export interface CaseStudy {
   index: string;
   slug: CaseSlug;
   client: string;
+  shortLabel: string;
   logo: string;
   logoAlt: string;
   title: string;
-  quote: string;
+  credit: string;
   actionLabel: string;
   poster: string;
   videoUrl: string | null;
-  extraClips?: CaseVideoClip[];
+  youtubeId?: string;
+  clips: CaseVideoClip[];
 }
 
 export const CASES_LIST: CaseStudy[] = [
@@ -49,132 +52,125 @@ export const CASES_LIST: CaseStudy[] = [
     index: '01',
     slug: 'pepe-y-roni',
     client: 'Pepe y Roni',
+    shortLabel: 'Pepe y Roni',
     logo: '/assets/logos/pepe-y-roni.png',
     logoAlt: 'Logo de Pepe y Roni',
     title: 'Las filas no son aburridas.',
-    quote:
-      '“Convertimos la espera en la acera en parte de la marca, sacamos el horno a la calle y lanzamos producto escuchando a la gente.”',
-    actionLabel: 'Ver la fila',
-    poster: '/assets/posters/pepe-y-roni.jpg',
+    credit: 'Concepto y activación en calle',
+    actionLabel: 'Ver la pieza',
+    poster: '/assets/posters/pepe-horno-real.jpg',
     videoUrl: '/media/pepe-filas.mp4',
-    extraClips: [
-      { id: 'fila', label: 'Ver la fila', videoUrl: '/media/pepe-filas.mp4' },
-      { id: 'horno', label: 'Horno en la calle', videoUrl: '/media/pepe-horno-calle.mp4' },
-      { id: 'perroni', label: 'Lanzamiento Perroni', videoUrl: '/media/pepe-lanzamiento.mp4' },
+    clips: [
+      {
+        id: 'fila',
+        label: 'La fila',
+        poster: '/assets/posters/pepe-y-roni.jpg',
+        videoUrl: '/media/pepe-filas.mp4',
+      },
+      {
+        id: 'horno',
+        label: 'Horno en la calle',
+        poster: '/assets/posters/pepe-horno.jpg',
+        videoUrl: '/media/pepe-horno-calle.mp4',
+      },
+      {
+        id: 'perroni',
+        label: 'Perroni',
+        poster: '/assets/posters/pepe-perroni.jpg',
+        videoUrl: '/media/pepe-lanzamiento.mp4',
+      },
     ],
   },
   {
     index: '02',
-    slug: 'pinilla',
-    client: 'Supermercados Comunal',
-    logo: '/assets/logos/julian-pinilla.jpg',
-    logoAlt: 'Julián Pinilla',
-    title: 'Julián Pinilla',
-    quote:
-      '“Dirección audiovisual y pulso documental para contar una historia real sin poses ni libreto corporativo.”',
+    slug: 'kfc',
+    client: 'KFC × Dayro Moreno',
+    shortLabel: 'KFC',
+    logo: '/assets/logos/kfc.png',
+    logoAlt: 'Logo de KFC',
+    title: 'KFC × Dayro Moreno',
+    credit: 'Grabación y edición',
     actionLabel: 'Ver la pieza',
-    poster: '/assets/posters/julian-pinilla.jpg',
-    videoUrl: '/media/julian-pinilla.mp4',
+    poster: '/assets/posters/kfc-dayro-moreno.jpg',
+    videoUrl: null,
+    youtubeId: 'KFKM0zfORiQ',
+    clips: [],
   },
   {
     index: '03',
-    slug: 'kfc',
-    client: 'KFC',
-    logo: '/assets/logos/kfc.png',
-    logoAlt: 'Logo de KFC',
-    title: 'Grabación y edición',
-    quote:
-      '“Cruce cultural con Dayron Moreno: cámara directa en campo, ritmo ágil y edición con calle.”',
-    actionLabel: 'Ver el corte',
-    poster: '/assets/cases/kfc-dayron-cinta.png',
-    videoUrl: null, // Archivo de video KFC pendiente de carga en /public/media/
+    slug: 'pinilla',
+    client: 'Supermercados Comunal',
+    shortLabel: 'Comunal',
+    logo: '/assets/logos/julian-pinilla.jpg',
+    logoAlt: 'Julián Pinilla',
+    title: 'Julián Pinilla',
+    credit: 'Dirección audiovisual',
+    actionLabel: 'Ver la pieza',
+    poster: '/assets/posters/julian-pinilla.jpg',
+    videoUrl: '/media/julian-pinilla.mp4',
+    clips: [
+      {
+        id: 'pieza',
+        label: 'Julián Pinilla',
+        poster: '/assets/posters/julian-pinilla.jpg',
+        videoUrl: '/media/julian-pinilla.mp4',
+      },
+    ],
   },
 ];
 
-export interface ServiceItem {
-  id: string;
-  number: string;
-  title: string;
-  description: string;
-}
+export const CAMPAIGN_INSIDE = {
+  eyebrow: 'Una campaña, por dentro',
+  brief: 'Vamos a lanzar una pizza.',
+  marginQuestion: '¿Qué hacemos con la fila?',
+  actionBefore: 'Ver la decisión',
+  beforeImage: '/assets/posters/pepe-y-roni.jpg',
+  beforeAlt: 'Fotograma real en blanco y negro de la fila frente a Pepe y Roni',
+  decisionTitle: 'La campaña empezaba en la fila. Sacamos el horno a la calle.',
+  decisionLink: 'Ver el proyecto',
+  afterImage: '/assets/posters/pepe-horno.jpg',
+  afterAlt: 'Fotograma real de Pepe y Roni cocinando pizza en horno de leña sobre un camión en la calle',
+};
 
-export const SERVICES_LIST: ServiceItem[] = [
-  {
-    id: 'creativa',
-    number: '01',
-    title: 'Dirección creativa',
-    description:
-      'La idea madre que separa a un proyecto de la plantilla gris de siempre.',
-  },
-  {
-    id: 'contenido',
-    number: '02',
-    title: 'Contenido y producción',
-    description:
-      'Rodaje, montaje y piezas audiovisuales con ritmo real para calle y pantalla.',
-  },
-  {
-    id: 'calle',
-    number: '03',
-    title: 'Activaciones en calle',
-    description:
-      'Intervenciones físicas donde ya está la gente para provocar conversación orgánica.',
-  },
-  {
-    id: 'estrategia',
-    number: '04',
-    title: 'Estrategia de marca',
-    description:
-      'Posicionamiento y lanzamientos pensados para mover ventas y dejar huella.',
-  },
-];
-
-export interface ProcessStep {
-  number: string;
-  boring: string;
-  real: string;
-  detail: string;
-}
-
-export const PROCESS_STEPS: ProcessStep[] = [
-  {
-    number: '01',
-    boring: 'Llenamos un brief de 20 páginas',
-    real: 'Cuéntanos',
-    detail: 'Nos cuentas qué tienes entre manos y qué te urge destrabar hoy.',
-  },
-  {
-    number: '02',
-    boring: 'Armamos 4 opciones tibias en PowerPoint',
-    real: 'Lo rayamos (quitamos lo aburrido)',
-    detail: 'Tachamos el relleno y dejamos únicamente la jugada con verdad y calle.',
-  },
-  {
-    number: '03',
-    boring: 'Publicamos por cumplir calendario',
-    real: 'Que hablen.',
-    detail: 'Producimos, salimos a rodar o activamos para que la marca dé de qué hablar.',
-  },
-];
-
-export const FORM_INTENTS = [
-  'Voy a lanzar algo',
-  'Quiero vender más',
-  'Tengo una idea',
-  'Algo más',
+export const CONTACT_INTENTS = [
+  'Un lanzamiento',
+  'Una campaña en calle',
+  'Un rodaje',
 ] as const;
+
+export type ContactIntent = (typeof CONTACT_INTENTS)[number];
+
+/**
+ * Punto único de configuración del canal comercial de Majo.
+ * El canal operativo activo es el envío real por formulario a `POST /api/contact`.
+ * Si más adelante se define un destino directo (ej. número de WhatsApp o correo
+ * dedicado de Majo), puede configurarse vía variables de entorno `VITE_MAJO_WHATSAPP`
+ * o en `server.ts`.
+ */
+export const CONTACT_CHANNEL_CONFIG = {
+  endpoint: '/api/contact',
+  ownerName: 'Majo',
+  directActionLabel: 'Hablar con Majo',
+  skipSelectionLabel: 'Escribirle directamente a Majo',
+  whatsappPhone:
+    ((import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_MAJO_WHATSAPP ?? '').trim(),
+};
 
 export const SITE_COPY = {
   brand: 'MALA FAMA',
   slogan: 'Que hablen.',
-  location: 'Dirección creativa · Bogotá',
+  tagline: 'Dirección creativa para marcas, artistas y proyectos independientes.',
   intro: {
-    headline: 'Soluciones creativas 360°',
-    hint: 'Ráyalo.',
-    skip: 'Saltar',
+    headlineTop: 'Soluciones',
+    headlineBottom: 'creativas 360',
+    degree: '°',
+    primaryAction: 'Ver plan mensual',
+    skipAction: 'Saltar intro',
+    drawHint: 'Ráyalo.',
+    shortSkip: 'Saltar',
   },
   hero: {
     primaryCta: 'Tengo un proyecto',
-    secondaryCta: 'Ver jugadas',
+    secondaryCta: 'Ver proyectos',
   },
 };
