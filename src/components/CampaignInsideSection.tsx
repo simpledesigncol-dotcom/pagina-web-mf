@@ -1,149 +1,93 @@
-import React, { useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import React from 'react';
 import { CAMPAIGN_INSIDE } from '../data/content';
-import { playStampThunk } from '../utils/soundEngine';
 
 interface CampaignInsideSectionProps {
-  soundMuted: boolean;
-  onOpenPepeProject: () => void;
+  onOpenCampaign: () => void;
 }
 
 /**
  * <CampaignInsideSection />
- * Sustituye a "Qué hacemos" y "Menos trámite, más verdad".
- * Escena editorial única: "Una campaña, por dentro" (inspirada en 03-marca-y-campana.png).
- * Una sola decisión visible por vez, respaldada con fotogramas reales de Pepe y Roni.
+ * Bloque editorial compacto («Una campaña, por dentro»):
+ * - Cero vacío negro: altura ajustada al contenido, sin separadores ni estiramientos.
+ * - Desde 900px: ~42% texto agrupado a la izquierda + ~58% fotograma real reconocible a la derecha.
+ * - En móvil (390px): fotograma inmediatamente debajo con respiro limpio de 20px.
+ * - «Ver la campaña →» abre directamente Pepe y Roni -> La fila dentro del reproductor.
  */
 export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
-  soundMuted,
-  onOpenPepeProject,
+  onOpenCampaign,
 }) => {
-  const prefersReduced = useReducedMotion();
-  const [decisionOpen, setDecisionOpen] = useState(false);
-
-  const handleToggleDecision = () => {
-    if (!decisionOpen) {
-      playStampThunk(soundMuted);
-    }
-    setDecisionOpen((prev) => !prev);
-  };
-
   return (
     <section
       id="campana-por-dentro"
       aria-labelledby="heading-campana"
-      className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] border-t border-white/10 overflow-hidden scroll-mt-14"
+      className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] border-t border-white/10 scroll-mt-14"
     >
-      <div className="mx-auto max-w-[1360px] grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[78dvh]">
-        {/* Columna izquierda: texto editorial + una sola decisión visible por vez */}
-        <div className="lg:col-span-6 relative z-10 px-6 md:px-12 py-16 lg:py-24 flex flex-col justify-between">
-          <div className="space-y-6">
-            <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
-              {CAMPAIGN_INSIDE.eyebrow}
-            </p>
+      <div className="mx-auto max-w-[1360px] px-6 md:px-12 py-12 md:py-16 min-[900px]:grid min-[900px]:grid-cols-12 min-[900px]:items-center gap-5 min-[900px]:gap-10">
+        {/* Columna izquierda (~42%): todos los textos y CTA agrupados sin huecos */}
+        <div className="min-[900px]:col-span-5 flex flex-col items-start gap-4">
+          <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
+            {CAMPAIGN_INSIDE.eyebrow}
+          </p>
 
-            <h2
-              id="heading-campana"
-              className="text-[clamp(2.5rem,5.4vw,4.3rem)] font-normal tracking-[-0.035em] leading-[1.03] text-[#F6F2EA] max-w-lg"
+          <h2
+            id="heading-campana"
+            className="text-[clamp(2.25rem,4.6vw,3.9rem)] font-normal tracking-[-0.035em] leading-[1.03] text-[#F6F2EA] max-w-md"
+          >
+            {CAMPAIGN_INSIDE.brief}
+          </h2>
+
+          <div className="pt-1 flex items-center gap-3">
+            <span className="text-lg sm:text-xl italic font-normal text-[#FF1A17] -rotate-3 inline-block tracking-[-0.02em]">
+              {CAMPAIGN_INSIDE.marginQuestion}
+            </span>
+            <svg
+              viewBox="0 0 58 26"
+              fill="none"
+              aria-hidden="true"
+              className="w-11 h-5 text-[#FF1A17] shrink-0"
             >
-              {CAMPAIGN_INSIDE.brief}
-            </h2>
-
-            {/* Nota al margen en rojo mirando hacia el fotograma */}
-            <div className="pt-2 pl-6 sm:pl-16 flex items-center gap-3">
-              <span className="text-lg sm:text-2xl italic font-normal text-[#FF1A17] -rotate-6 inline-block tracking-[-0.02em]">
-                {CAMPAIGN_INSIDE.marginQuestion}
-              </span>
-              <svg
-                viewBox="0 0 58 26"
-                fill="none"
-                aria-hidden="true"
-                className="w-12 h-6 text-[#FF1A17] shrink-0"
-              >
-                <path
-                  d="M2 20C19 19 36 14 52 5M42 4L53 4L50 15"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
+              <path
+                d="M2 20C19 19 36 14 52 5M42 4L53 4L50 15"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </div>
 
-          {/* Una sola decisión visible por vez */}
-          <div className="pt-12">
-            <AnimatePresence mode="wait">
-              {!decisionOpen ? (
-                <motion.div
-                  key="decision-collapsed"
-                  initial={prefersReduced ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: prefersReduced ? 0.05 : 0.24 }}
-                >
-                  <button
-                    type="button"
-                    onClick={handleToggleDecision}
-                    className="inline-flex items-center gap-2 text-base sm:text-lg font-normal text-[#F6F2EA] hover:text-[#FF1A17] transition-colors py-2 min-h-[44px]"
-                  >
-                    <span>{CAMPAIGN_INSIDE.actionBefore} →</span>
-                  </button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="decision-revealed"
-                  initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: prefersReduced ? 0.05 : 0.28 }}
-                  className="space-y-5 max-w-md border-t border-white/15 pt-6"
-                >
-                  <p className="text-xl sm:text-2xl font-normal tracking-[-0.02em] leading-snug text-[#F6F2EA]">
-                    {CAMPAIGN_INSIDE.decisionTitle}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-6">
-                    <button
-                      type="button"
-                      onClick={onOpenPepeProject}
-                      className="inline-flex items-center gap-2 text-sm sm:text-base font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
-                    >
-                      <span>{CAMPAIGN_INSIDE.decisionLink} →</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleToggleDecision}
-                      className="inline-flex items-center text-xs sm:text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
-                    >
-                      Volver
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={onOpenCampaign}
+              className="inline-flex items-center gap-2 text-base sm:text-lg font-normal text-[#F6F2EA] hover:text-[#FF1A17] transition-colors py-2 min-h-[44px] whitespace-nowrap"
+            >
+              <span>{CAMPAIGN_INSIDE.ctaLabel} →</span>
+            </button>
           </div>
         </div>
 
-        {/* Columna derecha: fotograma real de Pepe y Roni */}
-        <div className="lg:col-span-6 relative min-h-[340px] lg:min-h-full overflow-hidden">
-          <img
-            src={decisionOpen ? CAMPAIGN_INSIDE.afterImage : CAMPAIGN_INSIDE.beforeImage}
-            alt={decisionOpen ? CAMPAIGN_INSIDE.afterAlt : CAMPAIGN_INSIDE.beforeAlt}
-            referrerPolicy="no-referrer"
-            className={`w-full h-full object-cover object-center transition-all duration-500 ${
-              decisionOpen ? 'grayscale-0 opacity-90' : 'grayscale contrast-125 opacity-65'
-            }`}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/35 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B]/80 via-transparent to-[#0B0B0B]/40"
-          />
+        {/* Columna derecha (~58%): fotograma real de Pepe y Roni sin bloques negros vacíos */}
+        <div className="mt-5 min-[900px]:mt-0 min-[900px]:col-span-7">
+          <button
+            type="button"
+            onClick={onOpenCampaign}
+            aria-label="Abrir la campaña Pepe y Roni — La fila"
+            className="group relative block w-full aspect-[4/3] overflow-hidden bg-[#141414] text-left focus-visible:outline-none"
+          >
+            <img
+              src={CAMPAIGN_INSIDE.image}
+              alt={CAMPAIGN_INSIDE.imageAlt}
+              loading="eager"
+              decoding="sync"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-[50%_15%] transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0B0B]/35 via-transparent to-transparent"
+            />
+          </button>
         </div>
       </div>
     </section>

@@ -123,13 +123,10 @@ export const CAMPAIGN_INSIDE = {
   eyebrow: 'Una campaña, por dentro',
   brief: 'Vamos a lanzar una pizza.',
   marginQuestion: '¿Qué hacemos con la fila?',
-  actionBefore: 'Ver la decisión',
-  beforeImage: '/assets/posters/pepe-y-roni.jpg',
-  beforeAlt: 'Fotograma real en blanco y negro de la fila frente a Pepe y Roni',
-  decisionTitle: 'La campaña empezaba en la fila. Sacamos el horno a la calle.',
-  decisionLink: 'Ver el proyecto',
-  afterImage: '/assets/posters/pepe-horno.jpg',
-  afterAlt: 'Fotograma real de Pepe y Roni cocinando pizza en horno de leña sobre un camión en la calle',
+  ctaLabel: 'Ver la campaña',
+  image: '/assets/posters/pepe-horno.jpg',
+  imageAlt:
+    'Fotograma real de Pepe y Roni horneando pizzas en vivo sobre un camión en la calle',
 };
 
 export const CONTACT_INTENTS = [
@@ -141,19 +138,16 @@ export const CONTACT_INTENTS = [
 export type ContactIntent = (typeof CONTACT_INTENTS)[number];
 
 /**
- * Punto único de configuración del canal comercial de Majo.
- * El canal operativo activo es el envío real por formulario a `POST /api/contact`.
- * Si más adelante se define un destino directo (ej. número de WhatsApp o correo
- * dedicado de Majo), puede configurarse vía variables de entorno `VITE_MAJO_WHATSAPP`
- * o en `server.ts`.
+ * Canal institucional de contacto de MALA FAMA.
+ * Envía los mensajes por `POST /api/contact` hacia el destino configurado en servidor.
  */
 export const CONTACT_CHANNEL_CONFIG = {
   endpoint: '/api/contact',
-  ownerName: 'Majo',
-  directActionLabel: 'Hablar con Majo',
-  skipSelectionLabel: 'Escribirle directamente a Majo',
-  whatsappPhone:
-    ((import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_MAJO_WHATSAPP ?? '').trim(),
+  openStudioCta: 'Escribir al estudio',
+  formTitle: 'Escribir a MALA FAMA',
+  messageLabel: '¿Qué tienes en mente?',
+  emailLabel: 'Tu correo',
+  submitLabel: 'Enviar mensaje',
 };
 
 export const SITE_COPY = {

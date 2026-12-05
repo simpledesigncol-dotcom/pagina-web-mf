@@ -52,14 +52,10 @@ function injectRouteMeta(html: string, pathname: string, origin: string): string
     );
 }
 
-function isValidContact(raw: string): boolean {
+function isValidEmail(raw: string): boolean {
   const value = raw.trim();
-  if (value.length < 3) return false;
-  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-  const digits = value.replace(/\D/g, '');
-  const isPhone = digits.length >= 7 && digits.length <= 15;
-  const isSocial = /^@[a-zA-Z0-9._]{2,30}$/.test(value);
-  return isEmail || isPhone || isSocial;
+  if (value.length < 5 || value.length > 254) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 async function startServer() {
@@ -69,8 +65,8 @@ async function startServer() {
   const port = Number(process.env.PORT || 3000);
   const isProd = process.env.NODE_ENV === 'production';
 
-  // Canal de contacto real de MALA FAMA (/api/contact)
-  app.post('/api/contact', (req, res) => {
+  // Canal de contacto institucional de MALA FAMA (/api/contact)
+  app.post('/api/contact', async (req, res) => {
     if (req.query.simulateError === '1') {
       res.status(503).json({
         ok: false,
@@ -95,28 +91,91 @@ async function startServer() {
     const contact =
       typeof req.body?.contact === 'string' ? req.body.contact.trim() : '';
 
-    if (message.length < 4 && intent.length < 4) {
+    if (message.length < 4) {
       res.status(400).json({
         ok: false,
-        error: 'Escribe un mensaje breve para que Majo sepa qué necesitas.',
+        error: 'Cuéntanos en pocas líneas qué tienes en mente antes de enviar.',
       });
       return;
     }
 
-    if (!isValidContact(contact)) {
+    if (!isValidEmail(contact)) {
       res.status(400).json({
         ok: false,
-        error: 'Deja un correo válido, teléfono o @usuario para responderte.',
+        error: 'Ingresa un correo válido para responderte.',
       });
       return;
     }
 
-    res.status(200).json({
-      ok: true,
-      actaId: `MF-${Date.now().toString(36).toUpperCase()}`,
-      intent: intent || null,
-      sourceProject: sourceProject || null,
-      receivedAt: new Date().toISOString(),
+    const receivedAt = new Date().toISOString();
+    const actaId = `MF-${Date.now().toString(36).toUpperCase()}`;
+    const webhookUrl = (process.env.CONTACT_WEBHOOK_URL ?? '').trim();
+    const isTestDryRun =
+      !isProd && req.headers['x-mf-test-dryrun'] === '1';
+
+    if (webhookUrl) {
+      try {
+        const upstream = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            studio: 'MALA FAMA',
+            actaId,
+            intent: intent || null,
+            sourceProject: sourceProject || null,
+            message,
+            contact,
+            receivedAt,
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!upstream.ok) {
+          res.status(502).json({
+            ok: false,
+            error:
+              'El buzón del estudio no confirmó la recepción en este intento. Tus datos siguen intactos para reintentar.',
+          });
+          return;
+        }
+
+        res.status(200).json({
+          ok: true,
+          actaId,
+          intent: intent || null,
+          sourceProject: sourceProject || null,
+          receivedAt,
+        });
+        return;
+      } catch {
+        res.status(502).json({
+          ok: false,
+          error:
+            'No hubo conexión con el buzón de MALA FAMA. Tus datos siguen intactos para reintentar.',
+        });
+        return;
+      }
+    }
+
+    // Modo de verificación automatizada sin envío real a producción (solo fuera de producción)
+    if (isTestDryRun) {
+      res.status(200).json({
+        ok: true,
+        dryRun: true,
+        actaId,
+        intent: intent || null,
+        sourceProject: sourceProject || null,
+        receivedAt,
+      });
+      return;
+    }
+
+    // Sin destino institucional configurado: nunca fingir una entrega exitosa
+    res.status(503).json({
+      ok: false,
+      code: 'DESTINATION_NOT_CONFIGURED',
+      error:
+        'El buzón institucional de MALA FAMA todavía no tiene un destino configurado en este entorno (CONTACT_WEBHOOK_URL). Tu mensaje sigue intacto.',
     });
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CASES_LIST, CaseSlug } from './data/content';
 import { NormalizedStroke } from './components/BrandMarks';
 import { NavBar } from './components/NavBar';
@@ -8,19 +8,39 @@ import { CasesSection } from './components/CasesSection';
 import { FooterContact } from './components/FooterContact';
 import { TachonCharacter } from './components/TachonCharacter';
 
-function parseDeepLinkedState(): {
+interface DeepLinkState {
   caso: CaseSlug;
   corte: string;
   openPlayerDirectly: boolean;
   hasParam: boolean;
+  hashTarget: 'campana-por-dentro' | 'proyectos' | 'contacto' | null;
   isUnknownRoute: boolean;
-} {
+}
+
+function isBrowserReload(): boolean {
+  try {
+    const entries = window.performance.getEntriesByType('navigation');
+    const nav = entries[0] as PerformanceNavigationTiming | undefined;
+    return nav?.type === 'reload';
+  } catch {
+    return false;
+  }
+}
+
+function parseDeepLinkedState(options?: { ignoreReloadHash?: boolean }): DeepLinkState {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const isUnknownRoute = pathname !== '/';
 
   const params = new URLSearchParams(window.location.search);
   const rawSlug = params.get('proyecto') ?? params.get('caso');
   const rawClip = params.get('corte') ?? params.get('escena') ?? '';
+  const verParam = params.get('ver');
+
+  const rawHash = window.location.hash.replace('#', '');
+  const hashTarget =
+    rawHash === 'contacto' || rawHash === 'proyectos' || rawHash === 'campana-por-dentro'
+      ? rawHash
+      : null;
 
   const matchCase = CASES_LIST.find((c) => c.slug === rawSlug);
   if (matchCase) {
@@ -28,60 +48,141 @@ function parseDeepLinkedState(): {
       matchCase.clips.find((cl) => cl.id === rawClip)?.id ??
       matchCase.clips[0]?.id ??
       '';
+    const openPlayerDirectly = verParam !== '0';
     return {
       caso: matchCase.slug,
       corte: validClip,
-      openPlayerDirectly: true,
+      openPlayerDirectly,
       hasParam: true,
+      hashTarget,
       isUnknownRoute,
     };
   }
+
+  // Si se recarga la web sin ?proyecto=, no arrastrar #contacto ni #proyectos residuales
+  const effectiveHash =
+    options?.ignoreReloadHash && isBrowserReload() ? null : hashTarget;
 
   return {
     caso: 'pepe-y-roni',
     corte: 'fila',
     openPlayerDirectly: false,
-    hasParam: false,
+    hasParam: Boolean(effectiveHash),
+    hashTarget: effectiveHash,
     isUnknownRoute,
   };
 }
 
+function buildProjectsUrl(slug: CaseSlug, clipId: string, openPlayer: boolean): string {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.searchParams.set('proyecto', slug);
+  if (clipId) {
+    url.searchParams.set('corte', clipId);
+  }
+  url.searchParams.set('ver', openPlayer ? '1' : '0');
+  return `${url.pathname}?${url.searchParams.toString()}#proyectos`;
+}
+
 export default function App() {
-  const initial = parseDeepLinkedState();
+  const [initial] = useState(() => parseDeepLinkedState({ ignoreReloadHash: true }));
 
   const [enteredHero, setEnteredHero] = useState(initial.hasParam);
   const [enteredViaDraw, setEnteredViaDraw] = useState(false);
   const [visitorStrokes, setVisitorStrokes] = useState<NormalizedStroke[]>([]);
 
-  // Sonido silenciado por defecto («Sonido solo si se activa»)
+  // Sonido silenciado por defecto
   const [soundMuted, setSoundMuted] = useState(true);
 
   const [activeCase, setActiveCase] = useState<CaseSlug>(initial.caso);
   const [activeClipId, setActiveClipId] = useState<string>(initial.corte);
   const [playerOpen, setPlayerOpen] = useState<boolean>(initial.openPlayerDirectly);
   const [sourceProject, setSourceProject] = useState<string | null>(null);
-  const [contactFocusTick, setContactFocusTick] = useState(0);
+  const [contactOpenTrigger, setContactOpenTrigger] = useState(
+    initial.hashTarget === 'contacto' ? 1 : 0
+  );
 
+  // Al iniciar sin enlace profundo, limpiar hash residual y fijar scroll en el inicio
   useEffect(() => {
-    if (!initial.hasParam) return;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    if (!initial.hasParam) {
+      if (window.location.hash) {
+        window.history.replaceState(
+          window.history.state,
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const targetId = initial.hashTarget ?? 'proyectos';
     const t = window.setTimeout(() => {
-      document.getElementById('proyectos')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
     }, 150);
     return () => window.clearTimeout(t);
-  }, [initial.hasParam]);
+  }, [initial.hasParam, initial.hashTarget]);
 
-  const scrollToElement = (id: string) => {
+  // Sincronización con botón Atrás / Adelante del navegador sin repetir la intro
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      const parsed = parseDeepLinkedState();
+      const hadEntered = Boolean(event.state?.enteredHero) || parsed.hasParam;
+      if (hadEntered) {
+        setEnteredHero(true);
+      }
+      setActiveCase(parsed.caso);
+      setActiveClipId(parsed.corte);
+      setPlayerOpen(parsed.openPlayerDirectly);
+      if (parsed.hashTarget === 'contacto') {
+        setContactOpenTrigger((n) => n + 1);
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const scrollToElement = useCallback((id: string) => {
     window.setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
     }, 60);
-  };
+  }, []);
 
-  const handleRevealStudio = (viaDraw: boolean, strokes?: NormalizedStroke[]) => {
-    setEnteredViaDraw(viaDraw);
-    setVisitorStrokes(viaDraw && strokes ? strokes : []);
-    setEnteredHero(true);
-    window.scrollTo({ top: 0 });
-  };
+  const pushProjectsHistory = useCallback(
+    (slug: CaseSlug, clipId: string, openPlayer: boolean, mode: 'push' | 'replace' = 'push') => {
+      const nextUrl = buildProjectsUrl(slug, clipId, openPlayer);
+      const statePayload = {
+        enteredHero: true,
+        caso: slug,
+        corte: clipId,
+        playerOpen: openPlayer,
+      };
+      if (mode === 'replace') {
+        window.history.replaceState(statePayload, '', nextUrl);
+      } else {
+        window.history.pushState(statePayload, '', nextUrl);
+      }
+    },
+    []
+  );
+
+  const handleRevealStudio = useCallback(
+    (viaDraw: boolean, strokes?: NormalizedStroke[]) => {
+      setEnteredViaDraw(viaDraw);
+      setVisitorStrokes(viaDraw && strokes ? strokes : []);
+      setEnteredHero(true);
+      window.history.replaceState(
+        { enteredHero: true },
+        '',
+        window.location.pathname + window.location.search
+      );
+      window.scrollTo({ top: 0 });
+    },
+    []
+  );
 
   const handleJumpFromNav = (sectionId: 'campana-por-dentro' | 'contacto') => {
     if (!enteredHero) {
@@ -89,21 +190,51 @@ export default function App() {
       setVisitorStrokes([]);
       setEnteredHero(true);
     }
+    if (sectionId === 'contacto') {
+      setContactOpenTrigger((n) => n + 1);
+    }
     scrollToElement(sectionId);
   };
 
-  const handleOpenPepeProject = () => {
+  // Desde «Una campaña, por dentro» -> abre directamente Pepe y Roni -> La fila en el reproductor
+  const handleOpenCampaign = () => {
     setActiveCase('pepe-y-roni');
     setActiveClipId('fila');
-    setPlayerOpen(false);
+    setPlayerOpen(true);
+    pushProjectsHistory('pepe-y-roni', 'fila', true, 'push');
     scrollToElement('proyectos');
+  };
+
+  const handleSwitchCase = (slug: CaseSlug, clipId: string, openPlayer: boolean) => {
+    setActiveCase(slug);
+    setActiveClipId(clipId);
+    setPlayerOpen(openPlayer);
+    pushProjectsHistory(slug, clipId, openPlayer, openPlayer ? 'push' : 'replace');
+  };
+
+  const handleSelectClip = (clipId: string) => {
+    setActiveClipId(clipId);
+    pushProjectsHistory(activeCase, clipId, true, 'push');
+  };
+
+  const handleOpenPlayer = () => {
+    const resolvedClip =
+      activeClipId || CASES_LIST.find((c) => c.slug === activeCase)?.clips[0]?.id || '';
+    setActiveClipId(resolvedClip);
+    setPlayerOpen(true);
+    pushProjectsHistory(activeCase, resolvedClip, true, 'push');
+  };
+
+  const handleReturnToPoster = () => {
+    setPlayerOpen(false);
+    pushProjectsHistory(activeCase, activeClipId, false, 'push');
   };
 
   const handleStartProjectContact = (projectName?: string) => {
     if (projectName) {
       setSourceProject(projectName);
     }
-    setContactFocusTick((n) => n + 1);
+    setContactOpenTrigger((n) => n + 1);
     scrollToElement('contacto');
   };
 
@@ -147,7 +278,10 @@ export default function App() {
         entered={enteredHero}
         soundMuted={soundMuted}
         onToggleMute={() => setSoundMuted((prev) => !prev)}
-        onLogoClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onLogoClick={() => {
+          window.history.replaceState({ enteredHero: true }, '', window.location.pathname);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onJumpToSection={handleJumpFromNav}
       />
 
@@ -164,19 +298,17 @@ export default function App() {
 
         {enteredHero && (
           <>
-            <CampaignInsideSection
-              soundMuted={soundMuted}
-              onOpenPepeProject={handleOpenPepeProject}
-            />
+            <CampaignInsideSection onOpenCampaign={handleOpenCampaign} />
 
             <CasesSection
               soundMuted={soundMuted}
               activeCase={activeCase}
-              onSelectCase={setActiveCase}
               activeClipId={activeClipId}
-              onSelectClip={setActiveClipId}
               playerOpen={playerOpen}
-              onTogglePlayer={setPlayerOpen}
+              onSwitchCase={handleSwitchCase}
+              onSelectClip={handleSelectClip}
+              onOpenPlayer={handleOpenPlayer}
+              onReturnToPoster={handleReturnToPoster}
               onStartProjectFromCase={(clientName) =>
                 handleStartProjectContact(clientName)
               }
@@ -186,7 +318,7 @@ export default function App() {
               soundMuted={soundMuted}
               sourceProject={sourceProject}
               onClearSourceProject={() => setSourceProject(null)}
-              focusTrigger={contactFocusTick}
+              openTrigger={contactOpenTrigger}
             />
           </>
         )}

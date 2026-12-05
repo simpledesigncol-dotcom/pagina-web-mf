@@ -12,14 +12,14 @@ interface LogoProps {
 }
 
 function buildSvgPathFromNormalized(strokes: NormalizedStroke[]): string[] {
-  // Mapeamos los trazos normalizados (0..1) exactamente sobre el área de "MALA" (y entre 26 y 92),
-  // dejando "FAMA" (y: 112..182) limpia y legible.
+  // Mapea los trazos normalizados (0..1) sobre el área de "MALA" (y: 34..84),
+  // manteniendo "FAMA" (y: 112..182) completamente limpia y legible.
   return strokes
     .filter((s) => s.points.length >= 2)
     .map((s) => {
       const mapped = s.points.map((pt) => {
-        const x = 18 + pt.x * 404;
-        const y = 32 + pt.y * 54;
+        const x = 16 + pt.x * 408;
+        const y = 34 + pt.y * 50;
         return `${x.toFixed(1)} ${y.toFixed(1)}`;
       });
       return `M ${mapped[0]} L ${mapped.slice(1).join(' L ')}`;
@@ -28,10 +28,10 @@ function buildSvgPathFromNormalized(strokes: NormalizedStroke[]): string[] {
 
 /**
  * Logotipo oficial MALA FAMA:
- * Conserva su peso original (700) y proporción.
- * - Si recibe `visitorStrokes` (trazo manual del visitante al revelar desde la intro),
- *   acomoda ese trazo real sobre MALA y deja FAMA legible.
- * - Al saltar intro, en vista estática o en cabecera/pie, usa el brochazo rojo oficial.
+ * - Peso 700 original y proporción exacta.
+ * - En la portada roja (#FF1A17): tinta negra (#0B0B0B) y tachón crema (#FFF0D4) sobre MALA,
+ *   adaptado al ángulo/trazo del visitante si reveló dibujando, dejando FAMA intacta.
+ * - Sobre fondo oscuro (#0B0B0B): tinta blanca cálida (#F6F2EA) y tachón rojo (#FF1A17).
  */
 export const MalaFamaLogo: React.FC<LogoProps> = ({
   className = 'w-24 h-auto',
@@ -92,16 +92,16 @@ export const MalaFamaLogo: React.FC<LogoProps> = ({
               key={idx}
               d={d}
               stroke={slashColor}
-              strokeWidth="18"
+              strokeWidth="17"
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity="0.96"
+              opacity="0.98"
             />
           ))}
         </g>
       ) : (
         <g>
-          {/* Brochazo oficial rojo (#FF1A17) atravesando MALA */}
+          {/* Brochazo oficial atravesando MALA */}
           <path
             d="M16 74C108 56 232 41 392 27L426 24L412 37C300 49 162 67 28 91L8 84L16 74Z"
             fill={slashColor}

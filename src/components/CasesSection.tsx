@@ -7,11 +7,12 @@ import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
 interface CasesSectionProps {
   soundMuted: boolean;
   activeCase: CaseSlug;
-  onSelectCase: (slug: CaseSlug) => void;
   activeClipId: string;
-  onSelectClip: (clipId: string) => void;
   playerOpen: boolean;
-  onTogglePlayer: (open: boolean) => void;
+  onSwitchCase: (slug: CaseSlug, clipId: string, openPlayer: boolean) => void;
+  onSelectClip: (clipId: string) => void;
+  onOpenPlayer: () => void;
+  onReturnToPoster: () => void;
   onStartProjectFromCase: (clientName: string) => void;
 }
 
@@ -24,23 +25,25 @@ function formatSeconds(sec: number): string {
 
 /**
  * <CasesSection /> — PROYECTOS
- * 1. Afiche cinematográfico por proyecto con selector legible de los tres nombres y «Ver la pieza».
- * 2. Al abrir, el afiche se convierte en reproductor sobre el mismo fondo negro (#0B0B0B):
- *    - Un solo video activo, una sola barra de reproducción y proporción original (9:16).
- *    - «Otra pieza» alterna los cortes del cliente actual.
- *    - «Siguiente proyecto» cambia al siguiente cliente.
- *    - «Compartir pieza» (con «Copiar enlace» de alternativa) comparte URL directa al cliente y corte.
- *    - «← Proyectos» vuelve al afiche recuperando el proyecto seleccionado.
- *    - En móvil los otros cortes aparecen debajo del video y navegan tocando.
+ * 1. Entrada al afiche cinematográfico por proyecto con selector y «Ver la pieza».
+ * 2. Dentro del reproductor:
+ *    - Selector de proyectos arriba, accesible sin bajar por debajo del video:
+ *      escritorio («Pepe y Roni», «KFC × Dayro Moreno», «Supermercados Comunal») y
+ *      móvil («Pepe y Roni», «KFC», «Comunal» con aria-label completo).
+ *    - «Volver a proyectos» regresa al afiche del proyecto activo.
+ *    - Lista tipográfica «Piezas de Pepe y Roni» («La fila», «Horno en la calle», «Perroni»)
+ *      con resaltado + «▶» en el corte activo (omitida en casos de una sola pieza).
+ *    - Un único reproductor en proporción 9:16 y una sola barra de control.
  */
 export const CasesSection: React.FC<CasesSectionProps> = ({
   soundMuted,
   activeCase,
-  onSelectCase,
   activeClipId,
-  onSelectClip,
   playerOpen,
-  onTogglePlayer,
+  onSwitchCase,
+  onSelectClip,
+  onOpenPlayer,
+  onReturnToPoster,
   onStartProjectFromCase,
 }) => {
   const prefersReduced = useReducedMotion();
@@ -64,12 +67,9 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     currentCase.clips[0] ??
     null;
 
-  const otherClips = currentCase.clips.filter(
-    (c) => activeClip && c.id !== activeClip.id
-  );
-
   const activeVideoUrl = activeClip?.videoUrl ?? currentCase.videoUrl;
   const activePoster = activeClip?.poster ?? currentCase.poster;
+  const hasMultipleClips = currentCase.clips.length > 1;
 
   useEffect(() => {
     setIsPlaying(false);
@@ -77,10 +77,17 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     setDuration(0);
   }, [activeCase, activeClipId, playerOpen]);
 
+  const pauseCurrentVideo = () => {
+    const vid = videoRef.current;
+    if (vid && !vid.paused) {
+      vid.pause();
+    }
+    setIsPlaying(false);
+  };
+
   const buildShareUrl = () => {
     const url = new URL(window.location.href);
-    url.searchParams.delete('caso');
-    url.searchParams.delete('escena');
+    url.search = '';
     url.searchParams.set('proyecto', currentCase.slug);
     if (activeClip?.id) {
       url.searchParams.set('corte', activeClip.id);
@@ -89,61 +96,48 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     return `${url.origin}${url.pathname}?${url.searchParams.toString()}#proyectos`;
   };
 
-  const switchCase = (nextSlug: CaseSlug, keepPlayerOpen: boolean) => {
+  const handleSelectProject = (nextSlug: CaseSlug, keepPlayerOpen: boolean) => {
     const nextCase = CASES_LIST.find((c) => c.slug === nextSlug) ?? CASES_LIST[0];
     const nextDefaultClip = nextCase.clips[0]?.id ?? '';
 
     if (nextSlug === activeCase) {
-      onTogglePlayer(keepPlayerOpen);
+      if (keepPlayerOpen && !playerOpen) {
+        onOpenPlayer();
+      }
       return;
     }
 
+    pauseCurrentVideo();
     playMarkerSlash(soundMuted);
+
     if (!prefersReduced) {
       setSlashSweeping(true);
       window.setTimeout(() => {
-        onSelectCase(nextSlug);
-        onSelectClip(nextDefaultClip);
-        onTogglePlayer(keepPlayerOpen);
-      }, 140);
+        onSwitchCase(nextSlug, nextDefaultClip, keepPlayerOpen);
+      }, 120);
       window.setTimeout(() => {
         setSlashSweeping(false);
-      }, 360);
+      }, 320);
     } else {
-      onSelectCase(nextSlug);
-      onSelectClip(nextDefaultClip);
-      onTogglePlayer(keepPlayerOpen);
+      onSwitchCase(nextSlug, nextDefaultClip, keepPlayerOpen);
     }
   };
 
-  const handleOpenPlayer = () => {
+  const handlePickClip = (clipId: string) => {
+    if (clipId === activeClip?.id) return;
+    pauseCurrentVideo();
+    playMarkerSlash(soundMuted);
+    onSelectClip(clipId);
+  };
+
+  const handleOpen = () => {
     playStampThunk(soundMuted);
-    if (!activeClipId && currentCase.clips[0]) {
-      onSelectClip(currentCase.clips[0].id);
-    }
-    onTogglePlayer(true);
+    onOpenPlayer();
   };
 
-  const handleReturnToPoster = () => {
-    // Al volver desde reproductor, recuperamos el proyecto seleccionado en modo afiche
-    if (window.location.search.includes('ver=')) {
-      const cleanUrl = new URL(window.location.href);
-      cleanUrl.searchParams.delete('ver');
-      window.history.replaceState({}, '', `${cleanUrl.pathname}${cleanUrl.search}#proyectos`);
-    }
-    onTogglePlayer(false);
-  };
-
-  const handleNextProject = () => {
-    const nextIdx = (currentIndex + 1) % CASES_LIST.length;
-    switchCase(CASES_LIST[nextIdx].slug, playerOpen);
-  };
-
-  const handleNextClip = () => {
-    if (currentCase.clips.length <= 1) return;
-    const idx = currentCase.clips.findIndex((c) => c.id === activeClip?.id);
-    const next = currentCase.clips[(idx + 1) % currentCase.clips.length];
-    onSelectClip(next.id);
+  const handleBackToPosters = () => {
+    pauseCurrentVideo();
+    onReturnToPoster();
   };
 
   const togglePlay = () => {
@@ -188,12 +182,10 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
         return;
       }
     } catch {
-      // Usuario canceló o navigator.share no disponible -> usar copia al portapapeles
+      // Fallback a portapapeles
     }
     await handleCopyLink();
   };
-
-  const nextProjectObj = CASES_LIST[(currentIndex + 1) % CASES_LIST.length];
 
   return (
     <section
@@ -201,7 +193,6 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
       aria-labelledby="heading-proyectos"
       className="relative w-full min-h-[100dvh] bg-[#0B0B0B] text-[#F6F2EA] border-t border-white/10 overflow-hidden flex flex-col justify-between scroll-mt-14"
     >
-      {/* Barrido rojo breve al cambiar de proyecto */}
       <AnimatePresence>
         {slashSweeping && !prefersReduced && (
           <motion.div
@@ -209,21 +200,20 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
             initial={{ x: '-105%' }}
             animate={{ x: '105%' }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-30 flex items-center"
           >
-            <div className="w-full h-28 -rotate-3 bg-[#FF1A17]/85 blur-md" />
+            <div className="w-full h-24 -rotate-3 bg-[#FF1A17]/85 blur-md" />
           </motion.div>
         )}
       </AnimatePresence>
 
       {!playerOpen ? (
         /* ==============================================================
-           MODO 1: AFICHE CINEMATOGRÁFICO (02-escenas.png arriba derecha)
+           MODO 1: AFICHE CINEMATOGRÁFICO DE ENTRADA POR PROYECTO
            ============================================================== */
         <div className="relative min-h-[100dvh] w-full flex flex-col justify-between">
-          {/* Imagen de afiche a sangre con scrims para legibilidad AA */}
           <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
             <img
               src={currentCase.poster}
@@ -235,7 +225,6 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-[#0B0B0B]/80" />
           </div>
 
-          {/* Espaciador para la cabecera fija */}
           <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-24">
             <p
               id="heading-proyectos"
@@ -245,7 +234,6 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
             </p>
           </div>
 
-          {/* Contenido del afiche abajo: izquierda titular y acción, derecha selector de 3 proyectos */}
           <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-20 pb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
             <div className="space-y-5 max-w-2xl">
               <div className="flex items-center gap-3">
@@ -275,7 +263,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
               <div className="pt-2 flex flex-wrap items-center gap-6">
                 <button
                   type="button"
-                  onClick={handleOpenPlayer}
+                  onClick={handleOpen}
                   className="inline-flex items-center gap-2.5 text-base sm:text-lg font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
                 >
                   <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
@@ -299,7 +287,6 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
               </div>
             </div>
 
-            {/* Selector legible con los tres nombres de proyectos */}
             <div
               role="tablist"
               aria-label="Seleccionar proyecto"
@@ -313,7 +300,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => switchCase(item.slug, false)}
+                    onClick={() => handleSelectProject(item.slug, false)}
                     className={`relative whitespace-nowrap shrink-0 text-sm sm:text-base font-normal pb-2 transition-colors min-h-[44px] inline-flex items-center ${
                       isSelected
                         ? 'text-[#F6F2EA]'
@@ -335,14 +322,60 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
         </div>
       ) : (
         /* ==============================================================
-           MODO 2: REPRODUCTOR ABIERTO SOBRE EL MISMO FONDO NEGRO #0B0B0B
-           (02-escenas.png abajo izquierda y 05-movil.png columna central)
+           MODO 2: REPRODUCTOR ABIERTO CON SELECTOR SUPERIOR Y LISTA DE CORTES
            ============================================================== */
-        <div className="relative min-h-[100dvh] w-full bg-[#0B0B0B] flex flex-col justify-between pt-20 sm:pt-24 pb-8">
-          {/* Cuerpo principal del reproductor */}
-          <div className="mx-auto w-full max-w-[1360px] px-6 md:px-12 py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center my-auto">
-            {/* Columna izquierda: cliente, titular grande, crédito y acciones de pieza */}
-            <div className="lg:col-span-4 space-y-5">
+        <div className="relative min-h-[100dvh] w-full bg-[#0B0B0B] flex flex-col pt-20 sm:pt-24 pb-10">
+          {/* Barra superior visible sin scroll: Volver a proyectos + Selector de los 3 proyectos */}
+          <div className="mx-auto w-full max-w-[1360px] px-6 md:px-12 pb-5 border-b border-white/10">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <button
+                type="button"
+                onClick={handleBackToPosters}
+                className="inline-flex items-center self-start text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px] whitespace-nowrap"
+              >
+                ← Volver a proyectos
+              </button>
+
+              <div
+                role="tablist"
+                aria-label="Cambiar de proyecto dentro del reproductor"
+                className="flex flex-wrap items-center gap-4 sm:gap-7"
+              >
+                {CASES_LIST.map((item) => {
+                  const isSelected = item.slug === currentCase.slug;
+                  return (
+                    <button
+                      key={item.slug}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      aria-label={item.client}
+                      onClick={() => handleSelectProject(item.slug, true)}
+                      className={`relative whitespace-nowrap shrink-0 text-sm sm:text-base font-normal pb-2 pt-1 px-1 transition-colors min-h-[44px] inline-flex items-center ${
+                        isSelected
+                          ? 'text-[#F6F2EA]'
+                          : 'text-[#A8A29E] hover:text-[#F6F2EA]'
+                      }`}
+                    >
+                      <span className="sm:hidden">{item.shortLabel}</span>
+                      <span className="hidden sm:inline">{item.client}</span>
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#FF1A17]"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Cuerpo del reproductor: info + lista de piezas + video 9:16 */}
+          <div className="mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start flex-1">
+            {/* Info del proyecto activo */}
+            <div className="order-1 lg:col-span-5 lg:col-start-1 lg:row-start-1 space-y-5">
               <div className="flex items-center gap-3">
                 <img
                   src={currentCase.logo}
@@ -361,7 +394,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
 
               <h2
                 id="heading-proyectos"
-                className="text-[clamp(2.2rem,4.5vw,3.8rem)] font-normal tracking-[-0.035em] leading-[1.03] text-[#F6F2EA]"
+                className="text-[clamp(2.1rem,4.2vw,3.6rem)] font-normal tracking-[-0.035em] leading-[1.04] text-[#F6F2EA]"
               >
                 {currentCase.title}
               </h2>
@@ -370,23 +403,8 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                 {currentCase.credit}
               </p>
 
-              {activeClip && currentCase.clips.length > 1 && (
-                <p className="text-xs sm:text-sm font-normal text-[#F6F2EA]/85">
-                  Pieza actual: {activeClip.label}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-5 pt-2">
-                {currentCase.clips.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={handleNextClip}
-                    className="inline-flex items-center gap-1.5 text-sm font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
-                  >
-                    <span>Otra pieza</span>
-                  </button>
-                )}
-
+              {/* Acciones de pieza y contacto */}
+              <div className="flex flex-wrap items-center gap-5 pt-1">
                 <button
                   type="button"
                   onClick={() => void handleShare()}
@@ -420,13 +438,21 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                     Ver en YouTube ↗
                   </a>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => onStartProjectFromCase(currentCase.client)}
+                  className="inline-flex items-center gap-1.5 text-sm font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px] whitespace-nowrap"
+                >
+                  <span>Tengo un proyecto ↗</span>
+                </button>
               </div>
             </div>
 
-            {/* Centro: UN solo video activo en proporción original (9:16) y UNA sola barra de reproducción */}
-            <div className="lg:col-span-5 flex flex-col items-center">
+            {/* Video único en proporción original (9:16) y barra de reproducción única */}
+            <div className="order-2 lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2 flex flex-col items-center">
               {activeVideoUrl ? (
-                <div className="w-full max-w-[340px] sm:max-w-[360px] space-y-3">
+                <div className="w-full max-w-[300px] sm:max-w-[310px] space-y-3">
                   <div className="relative w-full aspect-[9/16] bg-black overflow-hidden">
                     <video
                       ref={videoRef}
@@ -449,7 +475,6 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                       className="w-full h-full object-contain cursor-pointer"
                     />
 
-                    {/* Botón central de Play cuando está pausado */}
                     {!isPlaying && (
                       <button
                         type="button"
@@ -464,7 +489,6 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                     )}
                   </div>
 
-                  {/* Única barra de reproducción minimalista */}
                   <div className="flex items-center gap-3 px-1">
                     <button
                       type="button"
@@ -509,7 +533,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                   </div>
                 </div>
               ) : currentCase.youtubeId ? (
-                <div className="w-full max-w-[340px] sm:max-w-[360px]">
+                <div className="w-full max-w-[300px] sm:max-w-[310px]">
                   <div className="relative w-full aspect-[9/16] bg-black overflow-hidden">
                     <iframe
                       key={currentCase.youtubeId}
@@ -536,68 +560,46 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
               )}
             </div>
 
-            {/* Columna derecha en escritorio / debajo del video en móvil: otros cortes del mismo cliente */}
-            <div className="lg:col-span-3 flex flex-col gap-5">
-              {otherClips.length > 0 && (
-                <div className="space-y-4">
-                  <p className="text-xs font-normal text-[#A8A29E]">
-                    Otros cortes de {currentCase.client}
-                  </p>
-                  <div className="grid grid-cols-2 lg:grid-cols-1 gap-4">
-                    {otherClips.map((clip) => (
-                      <button
-                        key={clip.id}
-                        type="button"
-                        onClick={() => onSelectClip(clip.id)}
-                        className="group text-left space-y-2 focus-visible:outline-none"
-                      >
-                        <div className="relative aspect-video w-full overflow-hidden bg-black">
-                          <img
-                            src={clip.poster}
-                            alt={clip.label}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-[1.02] transition-all duration-300"
-                          />
-                        </div>
-                        <span className="block text-sm font-normal text-[#F6F2EA] group-hover:text-[#FF1A17] transition-colors">
-                          {clip.label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+            {/* Lista tipográfica limpia para múltiples cortes (solo en Pepe y Roni; debajo del video en móvil) */}
+            {hasMultipleClips && (
+              <div className="order-3 lg:col-span-5 lg:col-start-1 lg:row-start-2 pt-2 border-t border-white/10 space-y-3">
+                <p className="text-xs font-normal text-[#A8A29E]">
+                  Piezas de {currentCase.client}
+                </p>
 
-          {/* Barra inferior del reproductor: ← Proyectos · Tengo un proyecto ↗ · Siguiente proyecto → */}
-          <div className="mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-5 border-t border-white/10">
-            <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
-              <button
-                type="button"
-                onClick={handleReturnToPoster}
-                className="inline-flex items-center gap-1.5 font-normal text-[#F6F2EA] hover:text-[#FF1A17] transition-colors py-2 min-h-[44px] whitespace-nowrap"
-              >
-                <span>← Proyectos</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onStartProjectFromCase(currentCase.client)}
-                className="inline-flex items-center gap-1.5 font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px] whitespace-nowrap"
-              >
-                <span>Tengo un proyecto ↗</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextProject}
-                className="inline-flex items-center gap-1.5 font-normal text-[#F6F2EA] hover:text-[#FF1A17] transition-colors py-2 min-h-[44px] whitespace-nowrap"
-                title={`Siguiente proyecto: ${nextProjectObj.client}`}
-              >
-                <span>Siguiente proyecto →</span>
-              </button>
-            </div>
+                <ul className="space-y-1">
+                  {currentCase.clips.map((clip) => {
+                    const isActive = activeClip?.id === clip.id;
+                    return (
+                      <li key={clip.id}>
+                        <button
+                          type="button"
+                          aria-current={isActive ? 'true' : undefined}
+                          onClick={() => handlePickClip(clip.id)}
+                          className={`w-full text-left flex items-center gap-3 py-2.5 min-h-[44px] transition-colors ${
+                            isActive
+                              ? 'text-[#F6F2EA]'
+                              : 'text-[#A8A29E] hover:text-[#F6F2EA]'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`text-xs w-4 shrink-0 ${
+                              isActive ? 'text-[#FF1A17]' : 'text-transparent'
+                            }`}
+                          >
+                            ▶
+                          </span>
+                          <span className="text-base sm:text-lg font-normal tracking-[-0.015em]">
+                            {clip.label}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       )}
