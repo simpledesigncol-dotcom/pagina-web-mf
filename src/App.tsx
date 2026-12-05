@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CASES_LIST, CaseSlug } from './data/content';
+import { CASES_LIST, CaseSlug, resolveCaseClipId } from './data/content';
 import { NormalizedStroke } from './components/BrandMarks';
-import { NavBar } from './components/NavBar';
+import { NavBar, NavSectionId } from './components/NavBar';
 import { HeroSection } from './components/HeroSection';
+import { StudioDifferenceSection } from './components/StudioDifferenceSection';
 import { CampaignInsideSection } from './components/CampaignInsideSection';
 import { CasesSection } from './components/CasesSection';
 import { FooterContact } from './components/FooterContact';
@@ -13,7 +14,7 @@ interface DeepLinkState {
   corte: string;
   openPlayerDirectly: boolean;
   hasParam: boolean;
-  hashTarget: 'campana-por-dentro' | 'proyectos' | 'contacto' | null;
+  hashTarget: NavSectionId | null;
   isUnknownRoute: boolean;
 }
 
@@ -33,21 +34,21 @@ function parseDeepLinkedState(options?: { ignoreReloadHash?: boolean }): DeepLin
 
   const params = new URLSearchParams(window.location.search);
   const rawSlug = params.get('proyecto') ?? params.get('caso');
-  const rawClip = params.get('corte') ?? params.get('escena') ?? '';
+  const rawClip = params.get('corte') ?? params.get('escena') ?? params.get('ficha') ?? '';
   const verParam = params.get('ver');
 
   const rawHash = window.location.hash.replace('#', '');
-  const hashTarget =
-    rawHash === 'contacto' || rawHash === 'proyectos' || rawHash === 'campana-por-dentro'
+  const hashTarget: NavSectionId | null =
+    rawHash === 'contacto' ||
+    rawHash === 'proyectos' ||
+    rawHash === 'campana-por-dentro' ||
+    rawHash === 'que-hacemos'
       ? rawHash
       : null;
 
   const matchCase = CASES_LIST.find((c) => c.slug === rawSlug);
   if (matchCase) {
-    const validClip =
-      matchCase.clips.find((cl) => cl.id === rawClip)?.id ??
-      matchCase.clips[0]?.id ??
-      '';
+    const validClip = resolveCaseClipId(matchCase.slug, rawClip);
     const openPlayerDirectly = verParam !== '0';
     return {
       caso: matchCase.slug,
@@ -59,7 +60,7 @@ function parseDeepLinkedState(options?: { ignoreReloadHash?: boolean }): DeepLin
     };
   }
 
-  // Si se recarga la web sin ?proyecto=, no arrastrar #contacto ni #proyectos residuales
+  // Si se recarga la web sin ?proyecto=, no arrastrar hashes residuales
   const effectiveHash =
     options?.ignoreReloadHash && isBrowserReload() ? null : hashTarget;
 
@@ -184,7 +185,7 @@ export default function App() {
     []
   );
 
-  const handleJumpFromNav = (sectionId: 'campana-por-dentro' | 'contacto') => {
+  const handleJumpFromNav = (sectionId: NavSectionId) => {
     if (!enteredHero) {
       setEnteredViaDraw(false);
       setVisitorStrokes([]);
@@ -196,12 +197,14 @@ export default function App() {
     scrollToElement(sectionId);
   };
 
-  // Desde «Una campaña, por dentro» -> abre directamente Pepe y Roni -> La fila en el reproductor
-  const handleOpenCampaign = () => {
-    setActiveCase('pepe-y-roni');
-    setActiveClipId('fila');
+  // Desde «Qué hacemos» o «Una campaña, por dentro» -> abre el caso elegido en el reproductor
+  const handleOpenProjectInPlayer = (slug: CaseSlug, preferredClipId?: string) => {
+    const match = CASES_LIST.find((c) => c.slug === slug) ?? CASES_LIST[0];
+    const clipId = resolveCaseClipId(match.slug, preferredClipId ?? '');
+    setActiveCase(match.slug);
+    setActiveClipId(clipId);
     setPlayerOpen(true);
-    pushProjectsHistory('pepe-y-roni', 'fila', true, 'push');
+    pushProjectsHistory(match.slug, clipId, true, 'push');
     scrollToElement('proyectos');
   };
 
@@ -213,8 +216,9 @@ export default function App() {
   };
 
   const handleSelectClip = (clipId: string) => {
-    setActiveClipId(clipId);
-    pushProjectsHistory(activeCase, clipId, true, 'push');
+    const resolved = resolveCaseClipId(activeCase, clipId);
+    setActiveClipId(resolved);
+    pushProjectsHistory(activeCase, resolved, playerOpen, 'push');
   };
 
   const handleOpenPlayer = () => {
@@ -298,7 +302,18 @@ export default function App() {
 
         {enteredHero && (
           <>
-            <CampaignInsideSection onOpenCampaign={handleOpenCampaign} />
+            <StudioDifferenceSection
+              soundMuted={soundMuted}
+              onOpenProjectFromDifference={(slug) => handleOpenProjectInPlayer(slug)}
+              onScrollToWork={() => scrollToElement('proyectos')}
+            />
+
+            <CampaignInsideSection
+              onOpenCampaign={(clipId) =>
+                handleOpenProjectInPlayer('pepe-y-roni', clipId ?? 'fila')
+              }
+              onScrollToCampaigns={() => scrollToElement('proyectos')}
+            />
 
             <CasesSection
               soundMuted={soundMuted}

@@ -23,13 +23,12 @@ function isValidEmail(raw: string): boolean {
 }
 
 /**
- * <FooterContact /> — "¿QUÉ ESTÁS PREPARANDO?" + "Escribir a MALA FAMA"
- * - Cero nombres o rutas personales: todo canal va al estudio MALA FAMA.
- * - Estado cerrado ajustado al contenido (3 opciones + «Escribir al estudio →»).
- * - Tocar cualquier opción abre el formulario en la misma sección sin borrar lo escrito.
- * - Llegar desde «Contacto» o «Tengo un proyecto ↗» abre el formulario directamente.
- * - En móvil, al abrir desde una opción, desplaza el formulario a la vista y enfoca «¿Qué tienes en mente?».
- * - Solo dos campos visibles («¿Qué tienes en mente?» y «Tu correo») y envío real con «Enviar mensaje →».
+ * <FooterContact /> — «¿QUÉ ESTÁS PREPARANDO?» + «Escribir a MALA FAMA»
+ * - 4 opciones: Un lanzamiento, Una campaña en calle, Un rodaje y «Tengo otra cosa en mente».
+ * - Elegir «Tengo otra cosa en mente» abre el formulario existente, envía el motivo «Otro»
+ *   y muestra la ayuda «Empieza por lo que quieres que pase.».
+ * - Mantiene únicamente mensaje y correo como campos visibles, conserva el borrador al
+ *   cambiar de motivo y en móvil ubica el formulario justo debajo del selector.
  */
 export const FooterContact: React.FC<FooterContactProps> = ({
   soundMuted,
@@ -40,7 +39,9 @@ export const FooterContact: React.FC<FooterContactProps> = ({
   const prefersReduced = useReducedMotion();
 
   const [selectedIntent, setSelectedIntent] = useState<string | null>(null);
-  const [composerOpen, setComposerOpen] = useState(openTrigger > 0 || Boolean(sourceProject));
+  const [composerOpen, setComposerOpen] = useState(
+    openTrigger > 0 || Boolean(sourceProject)
+  );
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState('');
 
@@ -53,6 +54,9 @@ export const FooterContact: React.FC<FooterContactProps> = ({
 
   const formContainerRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const activeOption =
+    CONTACT_INTENTS.find((opt) => opt.value === selectedIntent) ?? null;
 
   useEffect(() => {
     if (openTrigger > 0 || sourceProject) {
@@ -76,10 +80,10 @@ export const FooterContact: React.FC<FooterContactProps> = ({
     }, 60);
   };
 
-  const handleSelectOption = (option: string) => {
+  const handleSelectOption = (optionValue: string) => {
     if (submitState === 'sent') return;
     playMarkerSlash(soundMuted);
-    setSelectedIntent(option);
+    setSelectedIntent(optionValue);
     setValidationError('');
     const wasClosed = !composerOpen;
     setComposerOpen(true);
@@ -104,7 +108,9 @@ export const FooterContact: React.FC<FooterContactProps> = ({
 
     const cleanMessage = message.trim();
     if (cleanMessage.length < 4) {
-      setValidationError('Cuéntanos en pocas líneas qué tienes en mente antes de enviar.');
+      setValidationError(
+        'Cuéntanos en pocas líneas qué tienes en mente antes de enviar.'
+      );
       return;
     }
 
@@ -156,7 +162,7 @@ export const FooterContact: React.FC<FooterContactProps> = ({
         className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] py-16 lg:py-24 border-t border-white/10 overflow-hidden scroll-mt-14"
       >
         <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Columna izquierda: título + 3 opciones con óvalo rojo + acceso directo */}
+          {/* Columna izquierda: título + 4 opciones con óvalo rojo + acceso directo */}
           <div className="lg:col-span-6 space-y-8">
             <h2
               id="heading-contacto"
@@ -175,17 +181,17 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   className="flex flex-col items-start gap-2.5 sm:gap-3.5"
                 >
                   {CONTACT_INTENTS.map((option) => {
-                    const isSelected = selectedIntent === option;
+                    const isSelected = selectedIntent === option.value;
                     return (
                       <button
-                        key={option}
+                        key={option.value}
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
-                        onClick={() => handleSelectOption(option)}
+                        onClick={() => handleSelectOption(option.value)}
                         className="relative inline-flex items-center text-left text-2xl sm:text-[2rem] font-normal tracking-[-0.025em] leading-snug px-3 py-2 text-[#F6F2EA] hover:text-[#F6F2EA] transition-colors min-h-[48px]"
                       >
-                        <span className="relative z-10">{option}</span>
+                        <span className="relative z-10">{option.label}</span>
 
                         {isSelected && (
                           <svg
@@ -229,7 +235,7 @@ export const FooterContact: React.FC<FooterContactProps> = ({
             )}
           </div>
 
-          {/* Columna derecha: formulario abierto en el mismo bloque, o personaje cuando está cerrado */}
+          {/* En móvil aparece inmediatamente debajo del selector; en escritorio a la derecha */}
           <div ref={formContainerRef} className="lg:col-span-6 w-full">
             {submitState === 'sent' ? (
               <div role="status" aria-live="polite" className="space-y-6 pt-2 max-w-lg">
@@ -238,7 +244,7 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                 </p>
 
                 <p className="text-sm font-normal text-[#A8A29E]">
-                  {selectedIntent ? `${selectedIntent} · ` : ''}
+                  {selectedIntent ? `Motivo: ${selectedIntent} · ` : ''}
                   {sourceProject ? `Referencia: ${sourceProject} · ` : ''}
                   Respuesta a {contact}
                   {referenceId ? ` · Registro ${referenceId}` : ''}
@@ -278,7 +284,7 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   {(selectedIntent || sourceProject) && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[#A8A29E]">
                       <span>
-                        {selectedIntent ?? 'Consulta directa'}
+                        {selectedIntent ? `Motivo: ${selectedIntent}` : 'Consulta directa'}
                         {sourceProject ? ` · Proyecto: ${sourceProject}` : ''}
                       </span>
                       {sourceProject && onClearSourceProject && (
@@ -291,6 +297,12 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                         </button>
                       )}
                     </div>
+                  )}
+
+                  {activeOption?.helper && (
+                    <p className="text-sm font-normal text-[#F6F2EA]/85 pt-0.5">
+                      {activeOption.helper}
+                    </p>
                   )}
                 </div>
 

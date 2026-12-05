@@ -24,16 +24,14 @@ function formatSeconds(sec: number): string {
 }
 
 /**
- * <CasesSection /> — PROYECTOS
- * 1. Entrada al afiche cinematográfico por proyecto con selector y «Ver la pieza».
- * 2. Dentro del reproductor:
- *    - Selector de proyectos arriba, accesible sin bajar por debajo del video:
- *      escritorio («Pepe y Roni», «KFC × Dayro Moreno», «Supermercados Comunal») y
- *      móvil («Pepe y Roni», «KFC», «Comunal» con aria-label completo).
- *    - «Volver a proyectos» regresa al afiche del proyecto activo.
- *    - Lista tipográfica «Piezas de Pepe y Roni» («La fila», «Horno en la calle», «Perroni»)
- *      con resaltado + «▶» en el corte activo (omitida en casos de una sola pieza).
- *    - Un único reproductor en proporción 9:16 y una sola barra de control.
+ * <CasesSection /> — NUESTRAS CAMPAÑAS
+ * 1. Primer nivel: selector de clientes («Pepe y Roni», «KFC × Dayro Moreno», «Supermercados Comunal»).
+ * 2. Dentro de «Pepe y Roni»: tres fichas hermanas con enlace directo propio:
+ *    - «Las filas no son aburridas» (historia de papayera + fila + resultados Pizza Master 2025/2026)
+ *    - «El horno» / «Horno en la calle» (solo material de horno en calle)
+ *    - «Jacobsen» / «Pepe y Roni × Jacobsen» (solo material de lanzamiento con Jacobsen)
+ * 3. KFC × Dayro Moreno: fotograma original del rodaje, crédito «Grabación y edición» y texto aprobado.
+ * 4. Supermercados Comunal · Julián Pinilla: texto y video originales sin añadidos.
  */
 export const CasesSection: React.FC<CasesSectionProps> = ({
   soundMuted,
@@ -67,9 +65,14 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     currentCase.clips[0] ??
     null;
 
+  const hasSiblingCards = currentCase.clips.length > 1;
+  const activeTitle = activeClip?.label ?? currentCase.title;
+  const activeCredit = activeClip?.credit ?? currentCase.credit;
+  const activeDescription = activeClip?.description ?? currentCase.description;
   const activeVideoUrl = activeClip?.videoUrl ?? currentCase.videoUrl;
   const activePoster = activeClip?.poster ?? currentCase.poster;
-  const hasMultipleClips = currentCase.clips.length > 1;
+  const activeResultsTitle = activeClip?.resultsTitle;
+  const activeResults = activeClip?.results;
 
   useEffect(() => {
     setIsPlaying(false);
@@ -85,14 +88,15 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     setIsPlaying(false);
   };
 
-  const buildShareUrl = () => {
+  const buildShareUrl = (overrideClipId?: string, forceOpen = true) => {
     const url = new URL(window.location.href);
     url.search = '';
     url.searchParams.set('proyecto', currentCase.slug);
-    if (activeClip?.id) {
-      url.searchParams.set('corte', activeClip.id);
+    const clipToUse = overrideClipId ?? activeClip?.id;
+    if (clipToUse) {
+      url.searchParams.set('corte', clipToUse);
     }
-    url.searchParams.set('ver', '1');
+    url.searchParams.set('ver', forceOpen ? '1' : '0');
     return `${url.origin}${url.pathname}?${url.searchParams.toString()}#proyectos`;
   };
 
@@ -158,8 +162,8 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     setCurrentTime(nextTime);
   };
 
-  const handleCopyLink = async () => {
-    const shareUrl = buildShareUrl();
+  const handleCopyLink = async (overrideClipId?: string) => {
+    const shareUrl = buildShareUrl(overrideClipId, playerOpen || Boolean(overrideClipId));
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedUrl(shareUrl);
@@ -171,12 +175,12 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
 
   const handleShare = async () => {
     playStampThunk(soundMuted);
-    const shareUrl = buildShareUrl();
+    const shareUrl = buildShareUrl(undefined, true);
     try {
       if (navigator.share) {
         await navigator.share({
-          title: `MALA FAMA — ${currentCase.client}`,
-          text: activeClip ? `${currentCase.title} · ${activeClip.label}` : currentCase.title,
+          title: `MALA FAMA — ${currentCase.client} · ${activeTitle}`,
+          text: activeDescription,
           url: shareUrl,
         });
         return;
@@ -184,7 +188,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     } catch {
       // Fallback a portapapeles
     }
-    await handleCopyLink();
+    await handleCopyLink(activeClip?.id);
   };
 
   return (
@@ -211,86 +215,38 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
 
       {!playerOpen ? (
         /* ==============================================================
-           MODO 1: AFICHE CINEMATOGRÁFICO DE ENTRADA POR PROYECTO
+           MODO 1: AFICHE Y FICHAS DE NUESTRAS CAMPAÑAS
            ============================================================== */
         <div className="relative min-h-[100dvh] w-full flex flex-col justify-between">
           <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
             <img
-              src={currentCase.poster}
+              src={activePoster}
               alt=""
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-[50%_22%] opacity-60 transition-opacity duration-500"
+              className="w-full h-full object-cover object-[50%_22%] opacity-55 transition-opacity duration-500"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/70 to-[#0B0B0B]/30" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-[#0B0B0B]/35" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-[#0B0B0B]/80" />
           </div>
 
-          <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-24">
-            <p
-              id="heading-proyectos"
-              className="text-xs sm:text-sm font-normal text-[#A8A29E]"
-            >
-              Proyectos
-            </p>
-          </div>
-
-          <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-20 pb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
-            <div className="space-y-5 max-w-2xl">
-              <div className="flex items-center gap-3">
-                <img
-                  src={currentCase.logo}
-                  alt={currentCase.logoAlt}
-                  referrerPolicy="no-referrer"
-                  className={`w-10 h-10 object-cover shrink-0 ${
-                    currentCase.slug === 'kfc'
-                      ? 'bg-white p-1 rounded-md object-contain'
-                      : 'rounded-full'
-                  }`}
-                />
-                <span className="text-base font-normal text-[#F6F2EA]">
-                  {currentCase.client}
-                </span>
-              </div>
-
-              <h2 className="text-[clamp(2.5rem,5.8vw,4.6rem)] font-normal tracking-[-0.035em] leading-[1.02] text-[#F6F2EA]">
-                {currentCase.title}
-              </h2>
-
-              <p className="text-sm sm:text-base font-normal text-[#A8A29E]">
-                {currentCase.credit}
+          <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-20 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div>
+              <p className="text-xs sm:text-sm font-normal text-[#FF1A17] mb-1.5">
+                Lo que hemos hecho
               </p>
-
-              <div className="pt-2 flex flex-wrap items-center gap-6">
-                <button
-                  type="button"
-                  onClick={handleOpen}
-                  className="inline-flex items-center gap-2.5 text-base sm:text-lg font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
-                >
-                  <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
-                  <span>{currentCase.actionLabel}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void handleShare()}
-                  className="inline-flex items-center gap-1.5 text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
-                >
-                  {copiedUrl ? (
-                    <>
-                      <Check className="w-4 h-4 text-[#FF1A17]" aria-hidden="true" />
-                      <span>Enlace copiado</span>
-                    </>
-                  ) : (
-                    <span>Compartir pieza</span>
-                  )}
-                </button>
-              </div>
+              <h2
+                id="heading-proyectos"
+                className="text-[clamp(2.4rem,5vw,4.3rem)] font-normal tracking-[-0.035em] leading-[1.02] text-[#F6F2EA]"
+              >
+                Nuestras campañas
+              </h2>
             </div>
 
+            {/* Primer nivel: selector de clientes */}
             <div
               role="tablist"
-              aria-label="Seleccionar proyecto"
-              className="flex flex-wrap items-center gap-6 sm:gap-8 border-t lg:border-t-0 border-white/15 pt-4 lg:pt-0"
+              aria-label="Seleccionar cliente"
+              className="flex flex-wrap items-center gap-6 sm:gap-8"
             >
               {CASES_LIST.map((item) => {
                 const isSelected = item.slug === currentCase.slug;
@@ -319,13 +275,152 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
               })}
             </div>
           </div>
+
+          <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-8 pb-12 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
+            <div className="space-y-4 max-w-2xl">
+              <div className="flex items-center gap-3">
+                <img
+                  src={currentCase.logo}
+                  alt={currentCase.logoAlt}
+                  referrerPolicy="no-referrer"
+                  className={`w-10 h-10 object-cover shrink-0 ${
+                    currentCase.slug === 'kfc'
+                      ? 'bg-white p-1 rounded-md object-contain'
+                      : 'rounded-full'
+                  }`}
+                />
+                <span className="text-base font-normal text-[#F6F2EA]">
+                  {currentCase.client}
+                </span>
+              </div>
+
+              <h3 className="text-[clamp(1.95rem,4vw,3.3rem)] font-normal tracking-[-0.035em] leading-[1.04] text-[#F6F2EA]">
+                {activeTitle}
+              </h3>
+
+              <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
+                {activeCredit}
+              </p>
+
+              <p className="text-sm sm:text-base font-normal text-[#F6F2EA]/90 leading-relaxed max-w-xl">
+                {activeDescription}
+              </p>
+
+              {/* Resultados únicamente para Pepe y Roni en «Las filas no son aburridas» */}
+              {activeResultsTitle && activeResults && activeResults.length > 0 && (
+                <div className="pt-2 border-t border-white/15 space-y-1.5">
+                  <p className="text-xs font-normal text-[#FF1A17]">
+                    {activeResultsTitle}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs sm:text-sm text-[#F6F2EA]">
+                    {activeResults.map((resLine) => (
+                      <span key={resLine}>{resLine}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 flex flex-wrap items-center gap-6">
+                <button
+                  type="button"
+                  onClick={handleOpen}
+                  className="inline-flex items-center gap-2.5 text-base sm:text-lg font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
+                >
+                  <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+                  <span>{currentCase.actionLabel}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleShare()}
+                  className="inline-flex items-center gap-1.5 text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
+                >
+                  {copiedUrl ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#FF1A17]" aria-hidden="true" />
+                      <span>Enlace copiado</span>
+                    </>
+                  ) : (
+                    <span>Compartir pieza</span>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Segundo nivel en Pepe y Roni: tres fichas hermanas, cada una con su enlace directo */}
+            {hasSiblingCards && (
+              <div className="w-full lg:w-[440px] shrink-0 border-t lg:border-t-0 lg:border-l border-white/15 pt-5 lg:pt-0 lg:pl-8 space-y-3">
+                <p className="text-xs font-normal text-[#A8A29E]">
+                  Campañas de {currentCase.client}
+                </p>
+
+                <div
+                  role="tablist"
+                  aria-label={`Campañas de ${currentCase.client}`}
+                  className="divide-y divide-white/10 border-t border-b border-white/10"
+                >
+                  {currentCase.clips.map((clip) => {
+                    const isSelected = clip.id === activeClip?.id;
+                    const directHref = `?proyecto=${currentCase.slug}&corte=${clip.id}&ver=1#proyectos`;
+                    return (
+                      <div
+                        key={clip.id}
+                        className={`flex items-center justify-between gap-3 py-2.5 px-2 transition-colors ${
+                          isSelected ? 'bg-white/[0.04]' : 'hover:bg-white/[0.02]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          onClick={() => handlePickClip(clip.id)}
+                          className="flex-1 text-left flex items-center gap-3 py-1.5 min-h-[40px]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`text-xs w-3.5 shrink-0 ${
+                              isSelected ? 'text-[#FF1A17]' : 'text-transparent'
+                            }`}
+                          >
+                            ▶
+                          </span>
+                          <span className="space-y-0.5">
+                            <span className="block text-sm sm:text-base font-normal text-[#F6F2EA]">
+                              {clip.shortLabel}
+                            </span>
+                            {clip.label !== clip.shortLabel && (
+                              <span className="block text-xs text-[#A8A29E]">
+                                {clip.label}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+
+                        <a
+                          href={directHref}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onSwitchCase(currentCase.slug, clip.id, true);
+                          }}
+                          aria-label={`Abrir enlace directo a ${clip.label}`}
+                          className="shrink-0 text-xs text-[#A8A29E] hover:text-[#FF1A17] transition-colors py-2 px-1.5 min-h-[40px] inline-flex items-center"
+                        >
+                          Abrir ↗
+                        </a>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         /* ==============================================================
-           MODO 2: REPRODUCTOR ABIERTO CON SELECTOR SUPERIOR Y LISTA DE CORTES
+           MODO 2: REPRODUCTOR ABIERTO CON FICHAS HERMANAS Y VIDEO
            ============================================================== */
         <div className="relative min-h-[100dvh] w-full bg-[#0B0B0B] flex flex-col pt-20 sm:pt-24 pb-10">
-          {/* Barra superior visible sin scroll: Volver a proyectos + Selector de los 3 proyectos */}
+          {/* Barra superior: volver + selector de clientes */}
           <div className="mx-auto w-full max-w-[1360px] px-6 md:px-12 pb-5 border-b border-white/10">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               <button
@@ -333,12 +428,12 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                 onClick={handleBackToPosters}
                 className="inline-flex items-center self-start text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px] whitespace-nowrap"
               >
-                ← Volver a proyectos
+                ← Nuestras campañas
               </button>
 
               <div
                 role="tablist"
-                aria-label="Cambiar de proyecto dentro del reproductor"
+                aria-label="Cambiar de cliente dentro del reproductor"
                 className="flex flex-wrap items-center gap-4 sm:gap-7"
               >
                 {CASES_LIST.map((item) => {
@@ -372,10 +467,10 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
             </div>
           </div>
 
-          {/* Cuerpo del reproductor: info + lista de piezas + video 9:16 */}
+          {/* Cuerpo del reproductor */}
           <div className="mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start flex-1">
-            {/* Info del proyecto activo */}
-            <div className="order-1 lg:col-span-5 lg:col-start-1 lg:row-start-1 space-y-5">
+            {/* Info + texto aprobado + resultados opcionales */}
+            <div className="order-1 lg:col-span-5 lg:col-start-1 lg:row-start-1 space-y-4">
               <div className="flex items-center gap-3">
                 <img
                   src={currentCase.logo}
@@ -394,16 +489,33 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
 
               <h2
                 id="heading-proyectos"
-                className="text-[clamp(2.1rem,4.2vw,3.6rem)] font-normal tracking-[-0.035em] leading-[1.04] text-[#F6F2EA]"
+                className="text-[clamp(2.1rem,4.2vw,3.5rem)] font-normal tracking-[-0.035em] leading-[1.04] text-[#F6F2EA]"
               >
-                {currentCase.title}
+                {activeTitle}
               </h2>
 
-              <p className="text-sm sm:text-base font-normal text-[#A8A29E]">
-                {currentCase.credit}
+              <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
+                {activeCredit}
               </p>
 
-              {/* Acciones de pieza y contacto */}
+              <p className="text-sm sm:text-base font-normal text-[#F6F2EA]/90 leading-relaxed">
+                {activeDescription}
+              </p>
+
+              {activeResultsTitle && activeResults && activeResults.length > 0 && (
+                <div className="pt-2 border-t border-white/15 space-y-1.5">
+                  <p className="text-xs font-normal text-[#FF1A17]">
+                    {activeResultsTitle}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs sm:text-sm text-[#F6F2EA]">
+                    {activeResults.map((resLine) => (
+                      <span key={resLine}>{resLine}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Acciones de pieza y enlace directo */}
               <div className="flex flex-wrap items-center gap-5 pt-1">
                 <button
                   type="button"
@@ -422,7 +534,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => void handleCopyLink()}
+                  onClick={() => void handleCopyLink(activeClip?.id)}
                   className="inline-flex items-center text-xs sm:text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
                 >
                   Copiar enlace
@@ -533,7 +645,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                   </div>
                 </div>
               ) : currentCase.youtubeId ? (
-                <div className="w-full max-w-[300px] sm:max-w-[310px]">
+                <div className="w-full max-w-[300px] sm:max-w-[310px] space-y-3">
                   <div className="relative w-full aspect-[9/16] bg-black overflow-hidden">
                     <iframe
                       key={currentCase.youtubeId}
@@ -548,23 +660,20 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
               ) : (
                 <div className="w-full max-w-[380px] py-8 flex flex-col items-center text-center gap-5">
                   <img
-                    src={currentCase.poster}
+                    src={activePoster}
                     alt={currentCase.client}
                     referrerPolicy="no-referrer"
                     className="w-60 h-auto object-contain"
                   />
-                  <p className="text-sm font-normal text-[#A8A29E] leading-relaxed max-w-xs">
-                    Pieza registrada para {currentCase.client}.
-                  </p>
                 </div>
               )}
             </div>
 
-            {/* Lista tipográfica limpia para múltiples cortes (solo en Pepe y Roni; debajo del video en móvil) */}
-            {hasMultipleClips && (
-              <div className="order-3 lg:col-span-5 lg:col-start-1 lg:row-start-2 pt-2 border-t border-white/10 space-y-3">
+            {/* Fichas hermanas dentro del reproductor (Pepe y Roni: Las filas no son aburridas, El horno, Jacobsen) */}
+            {hasSiblingCards && (
+              <div className="order-3 lg:col-span-5 lg:col-start-1 lg:row-start-2 pt-3 border-t border-white/10 space-y-3">
                 <p className="text-xs font-normal text-[#A8A29E]">
-                  Piezas de {currentCase.client}
+                  Campañas de {currentCase.client}
                 </p>
 
                 <ul className="space-y-1">
@@ -576,23 +685,30 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                           type="button"
                           aria-current={isActive ? 'true' : undefined}
                           onClick={() => handlePickClip(clip.id)}
-                          className={`w-full text-left flex items-center gap-3 py-2.5 min-h-[44px] transition-colors ${
+                          className={`w-full text-left flex items-center justify-between gap-3 py-2.5 min-h-[44px] transition-colors ${
                             isActive
                               ? 'text-[#F6F2EA]'
                               : 'text-[#A8A29E] hover:text-[#F6F2EA]'
                           }`}
                         >
-                          <span
-                            aria-hidden="true"
-                            className={`text-xs w-4 shrink-0 ${
-                              isActive ? 'text-[#FF1A17]' : 'text-transparent'
-                            }`}
-                          >
-                            ▶
+                          <span className="flex items-center gap-3">
+                            <span
+                              aria-hidden="true"
+                              className={`text-xs w-4 shrink-0 ${
+                                isActive ? 'text-[#FF1A17]' : 'text-transparent'
+                              }`}
+                            >
+                              ▶
+                            </span>
+                            <span className="text-base sm:text-lg font-normal tracking-[-0.015em]">
+                              {clip.shortLabel}
+                            </span>
                           </span>
-                          <span className="text-base sm:text-lg font-normal tracking-[-0.015em]">
-                            {clip.label}
-                          </span>
+                          {clip.label !== clip.shortLabel && (
+                            <span className="text-xs text-[#A8A29E]">
+                              {clip.label}
+                            </span>
+                          )}
                         </button>
                       </li>
                     );

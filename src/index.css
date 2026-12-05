@@ -49,6 +49,197 @@
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg transform='rotate(-28 18 18)'%3E%3Crect x='14' y='3' width='8' height='21' rx='1' fill='%23111111' stroke='%23F6F2EA' stroke-width='1.2'/%3E%3Crect x='15.5' y='24' width='5' height='4' fill='%23111111'/%3E%3Cpolygon points='15.5,28 20.5,28 19,34 16,34' fill='%23FF1A17'/%3E%3C/g%3E%3C/svg%3E") 6 32, crosshair;
 }
 
+/* ==========================================================================
+   Estudio del gesto en «Qué hacemos»
+   La Nube entra y estampa -> el Tachón recorre las letras trazando el rojo ->
+   ojos parpadean, mano/marcador oscilan, sonríe al terminar y revela respuesta.
+   ========================================================================== */
+.mf-svc-cloud {
+  opacity: 0;
+}
+
+.mf-svc-actor {
+  opacity: 0;
+  left: 0;
+  bottom: 50%;
+  transform: translate(-10%, 51%);
+}
+
+.mf-svc-ink {
+  clip-path: inset(0 100% 0 0);
+}
+
+.mf-svc-run .mf-svc-cloud {
+  animation: mfCloudIn 1.9s both;
+}
+
+.mf-svc-run .mf-svc-stamp {
+  transform-box: fill-box;
+  transform-origin: 65% 90%;
+  animation: mfStamp 0.46s 0.22s both;
+}
+
+.mf-svc-run .mf-svc-actor {
+  animation: mfWrite 1.95s both;
+}
+
+.mf-svc-run .mf-svc-ink {
+  animation: mfInk 1.95s both;
+}
+
+.mf-svc-run .mf-svc-eye {
+  animation: mfBlink 1.95s both;
+}
+
+.mf-svc-run .mf-svc-hand {
+  transform-box: fill-box;
+  transform-origin: 85% 40%;
+  animation: mfHandDraw 1.95s both;
+}
+
+.mf-svc-run .mf-svc-grin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mfGrin 1.95s both;
+}
+
+.mf-svc-run .mf-svc-response {
+  animation: mfFadeResp 1.95s both;
+}
+
+/* Con movimiento reducido: muestra ambos textos y el tachón final de inmediato */
+.mf-svc-reduced .mf-svc-cloud {
+  opacity: 0.68;
+  transform: rotate(-5deg);
+}
+
+.mf-svc-reduced .mf-svc-actor {
+  opacity: 1;
+  left: 100%;
+  transform: translate(-9%, 65%) rotate(5deg);
+}
+
+.mf-svc-reduced .mf-svc-ink {
+  clip-path: inset(0 0 0 0);
+}
+
+.mf-svc-reduced .mf-svc-grin {
+  transform: scaleX(1);
+}
+
+.mf-svc-reduced .mf-svc-response {
+  opacity: 1;
+}
+
+@keyframes mfCloudIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  18%,
+  68% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0.68;
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes mfStamp {
+  0%,
+  100% {
+    transform: translateY(-3px) rotate(-8deg);
+  }
+  55% {
+    transform: translateY(5px) rotate(6deg);
+  }
+}
+
+@keyframes mfWrite {
+  0%,
+  35% {
+    opacity: 0;
+    left: 0;
+  }
+  44% {
+    opacity: 1;
+    left: 0;
+  }
+  80% {
+    opacity: 1;
+    left: 100%;
+  }
+  100% {
+    opacity: 1;
+    left: 100%;
+    transform: translate(-9%, 65%) rotate(5deg);
+  }
+}
+
+@keyframes mfInk {
+  0%,
+  44% {
+    clip-path: inset(0 100% 0 0);
+  }
+  80%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes mfFadeResp {
+  0%,
+  73% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes mfBlink {
+  0%,
+  55%,
+  65%,
+  100% {
+    transform: none;
+  }
+  61% {
+    transform: translateY(1.5px);
+  }
+}
+
+@keyframes mfHandDraw {
+  0%,
+  44% {
+    transform: rotate(18deg);
+  }
+  55% {
+    transform: rotate(10deg) translateY(1px);
+  }
+  66% {
+    transform: rotate(22deg) translateY(-1px);
+  }
+  78% {
+    transform: rotate(13deg) translateY(1px);
+  }
+  100% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes mfGrin {
+  0%,
+  68% {
+    transform: scaleX(0.4);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

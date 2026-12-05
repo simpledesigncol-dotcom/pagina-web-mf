@@ -621,8 +621,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-7">
-                <RayaloGraffiti className="w-28 sm:w-32 h-auto pointer-events-none" />
+              <div className="flex flex-wrap items-center gap-8">
+                <RayaloGraffiti className="w-44 sm:w-56 md:w-64 h-auto pointer-events-none" />
 
                 <button
                   type="button"

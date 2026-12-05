@@ -2,19 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { MalaFamaLogo } from './BrandMarks';
 
+export type NavSectionId = 'que-hacemos' | 'campana-por-dentro' | 'proyectos' | 'contacto';
+
 interface NavBarProps {
   entered: boolean;
   soundMuted: boolean;
   onToggleMute: () => void;
   onLogoClick: () => void;
-  onJumpToSection: (sectionId: 'campana-por-dentro' | 'contacto') => void;
+  onJumpToSection: (sectionId: NavSectionId) => void;
 }
 
 /**
  * <NavBar /> — Cabecera única en toda la web.
- * - En fachada corporativa (!entered): "Servicios" y "Contacto".
- * - Sobre portada roja (#FF1A17): integra tinta negra (#0B0B0B) con tachón crema (#FFF0D4).
- * - Al bajar hacia el resto de la web (#0B0B0B): transiciona a fondo negro con blanco cálido (#F6F2EA).
+ * - En fachada corporativa (!entered): "Servicios" (abre Qué hacemos) y "Contacto".
+ * - Sobre portada roja (#FF1A17): tinta negra (#0B0B0B) con tachón crema (#FFF0D4).
+ * - Al bajar hacia el resto de la web (#0B0B0B): fondo negro con blanco cálido (#F6F2EA).
  */
 export const NavBar: React.FC<NavBarProps> = ({
   entered,
@@ -60,7 +62,7 @@ export const NavBar: React.FC<NavBarProps> = ({
           >
             <button
               type="button"
-              onClick={() => onJumpToSection('campana-por-dentro')}
+              onClick={() => onJumpToSection('que-hacemos')}
               className="whitespace-nowrap shrink-0 hover:text-[#FF1A17] transition-colors py-2 min-h-[44px]"
             >
               Servicios
@@ -86,7 +88,7 @@ export const NavBar: React.FC<NavBarProps> = ({
           : 'bg-[#0B0B0B]/92 backdrop-blur-md border-b border-white/10 text-[#F6F2EA]'
       }`}
     >
-      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-8 px-6 py-3 md:px-12">
+      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-6 px-6 py-3 md:px-12">
         <button
           type="button"
           onClick={onLogoClick}
@@ -100,7 +102,31 @@ export const NavBar: React.FC<NavBarProps> = ({
           />
         </button>
 
-        <div className="flex items-center gap-5 shrink-0">
+        <nav aria-label="Navegación principal" className="flex items-center gap-5 sm:gap-7 shrink-0">
+          <button
+            type="button"
+            onClick={() => onJumpToSection('que-hacemos')}
+            className={`hidden md:inline-flex items-center whitespace-nowrap shrink-0 text-sm font-normal transition-colors py-2 min-h-[44px] ${
+              overRedCover
+                ? 'text-[#0B0B0B]/85 hover:text-[#0B0B0B]'
+                : 'text-[#A8A29E] hover:text-[#F6F2EA]'
+            }`}
+          >
+            Qué hacemos
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onJumpToSection('proyectos')}
+            className={`hidden md:inline-flex items-center whitespace-nowrap shrink-0 text-sm font-normal transition-colors py-2 min-h-[44px] ${
+              overRedCover
+                ? 'text-[#0B0B0B]/85 hover:text-[#0B0B0B]'
+                : 'text-[#A8A29E] hover:text-[#F6F2EA]'
+            }`}
+          >
+            Nuestras campañas
+          </button>
+
           <button
             type="button"
             onClick={onToggleMute}
@@ -134,7 +160,7 @@ export const NavBar: React.FC<NavBarProps> = ({
           >
             Contacto ↗
           </button>
-        </div>
+        </nav>
       </div>
     </header>
   );
