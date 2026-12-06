@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { SITE_COPY } from '../data/content';
+import { trackEvent } from '../utils/analytics';
 import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
 import { MalaFamaLogo, RayaloGraffiti } from './BrandMarks';
 import { CorbataCharacter } from './CorbataCharacter';
@@ -8,6 +9,7 @@ import { TachonCharacter } from './TachonCharacter';
 
 interface HeroSectionProps {
   entered: boolean;
+  isCaseRoute?: boolean;
   onRevealStudio: () => void;
   onScrollToDifference: () => void;
   onStartProjectContact: () => void;
@@ -29,7 +31,8 @@ interface SplitGeometry {
   rotateLower: number;
 }
 
-const FACHADA_BG = '/assets/aistudio/01-fachada_192fa8ab.png';
+const FACHADA_AVIF = '/assets/aistudio/fachada.avif';
+const FACHADA_WEBP = '/assets/aistudio/fachada.webp';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -47,18 +50,15 @@ function buildSlitPath(strokes: Point[][]): string {
 
 /**
  * <HeroSection />
- * 1. Primera carga: edificio gris en B&W, titular «Soluciones creativas 360°» y botón grande
- *    «Ver planes mensuales →». Sin barra de navegación ni botones extra encima.
+ * 1. Primera carga: edificio gris en B&W (AVIF/WebP con fetchPriority="high"), titular «Soluciones creativas 360°»
+ *    y botón «Ver planes mensuales →».
  * 2. Clic en «Ver planes mensuales →»: aparece la nube gris con sello, cae el «°» y el Tachón
- *    ofrece el mango del marcador junto a «Ráyalo.».
- * 3. Pointer Events en toda la pantalla (#inicio):
- *    - Permite rayar libremente en cualquier parte de la pantalla.
- *    - Cada movimiento pinta tinta #FF1A17 real y abre una rendija roja bajo el trazo.
- *    - Al alcanzar >= 1/3 del ancho visible del titular, la fachada se parte en dos siguiendo
- *      el ángulo y dirección del trazo hacia la portada roja #FF1A17.
+ *    ofrece el marcador junto a «Ráyalo.».
+ * 3. Pointer Events en toda la pantalla (#inicio) hasta revelar la portada roja #FF1A17.
  */
 export const HeroSection: React.FC<HeroSectionProps> = ({
   entered,
+  isCaseRoute = false,
   onRevealStudio,
   onScrollToDifference,
   onStartProjectContact,
@@ -93,7 +93,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const lastSoundRef = useRef(0);
   const hasCompletedRef = useRef(false);
 
-  // Salto accesible por teclado (Escape)
+  // Atajo de teclado Escape para lectores de pantalla y teclado
   useEffect(() => {
     if (entered) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -379,52 +379,65 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     lastPointRef.current = null;
   };
 
-  const renderRedCoverContent = (isBackgroundRevealLayer: boolean) => (
-    <div className="relative min-h-[100dvh] w-full bg-[#FF1A17] text-[#0B0B0B] flex flex-col justify-between">
-      <div className="mx-auto w-full max-w-[1360px] flex-1 flex flex-col justify-between px-6 md:px-12 pt-24 pb-10">
-        <div aria-hidden="true" className="h-4" />
+  const renderRedCoverContent = (isBackgroundRevealLayer: boolean) => {
+    const showPrimaryHeading = !isBackgroundRevealLayer && !isCaseRoute;
 
-        {/* Logo negro oficial a gran escala + tachón crema (#FFF0D4) sobre MALA */}
-        <div className="relative z-10 flex flex-col items-center text-center py-8 sm:py-12">
-          <MalaFamaLogo
-            className="w-[min(86vw,580px)] h-auto block"
-            inkColor="#0B0B0B"
-            slashColor="#FFF0D4"
-          />
+    return (
+      <div className="relative min-h-[100dvh] w-full bg-[#FF1A17] text-[#0B0B0B] flex flex-col justify-between">
+        <div className="mx-auto w-full max-w-[1360px] flex-1 flex flex-col justify-between px-6 md:px-12 pt-24 pb-10">
+          <div aria-hidden="true" className="h-4" />
 
-          <p className="mt-5 text-xl sm:text-3xl font-normal tracking-[-0.02em] text-[#0B0B0B]">
-            {SITE_COPY.slogan}
-          </p>
+          {/* Logo negro oficial a gran escala + tachón crema (#FFF0D4) sobre MALA */}
+          <div className="relative z-10 flex flex-col items-center text-center py-8 sm:py-12">
+            <MalaFamaLogo
+              className="w-[min(86vw,580px)] h-auto block"
+              inkColor="#0B0B0B"
+              slashColor="#FFF0D4"
+            />
 
-          <div className="mt-9 flex flex-wrap items-center gap-6 justify-center">
-            <button
-              type="button"
-              tabIndex={isBackgroundRevealLayer ? -1 : undefined}
-              onClick={onScrollToDifference}
-              className="whitespace-nowrap shrink-0 text-sm sm:text-base font-normal text-[#0B0B0B] hover:opacity-70 transition-opacity py-2.5 min-h-[44px] inline-flex items-center"
-            >
-              {SITE_COPY.hero.secondaryCta} ↓
-            </button>
+            {showPrimaryHeading ? (
+              <h1 className="mt-5 text-xl sm:text-3xl font-normal tracking-[-0.02em] text-[#0B0B0B]">
+                {SITE_COPY.slogan}
+              </h1>
+            ) : (
+              <p className="mt-5 text-xl sm:text-3xl font-normal tracking-[-0.02em] text-[#0B0B0B]">
+                {SITE_COPY.slogan}
+              </p>
+            )}
 
-            <button
-              type="button"
-              tabIndex={isBackgroundRevealLayer ? -1 : undefined}
-              onClick={onStartProjectContact}
-              className="whitespace-nowrap shrink-0 bg-[#0B0B0B] hover:bg-[#1E1E1E] text-[#F6F2EA] text-sm sm:text-base font-normal px-6 py-3 transition-colors min-h-[44px] inline-flex items-center"
-            >
-              {SITE_COPY.hero.primaryCta} ↗
-            </button>
+            <div className="mt-9 flex flex-wrap items-center gap-6 justify-center">
+              <button
+                type="button"
+                tabIndex={isBackgroundRevealLayer ? -1 : undefined}
+                onClick={onScrollToDifference}
+                className="whitespace-nowrap shrink-0 text-sm sm:text-base font-normal text-[#0B0B0B] hover:opacity-70 transition-opacity py-2.5 min-h-[44px] inline-flex items-center"
+              >
+                {SITE_COPY.hero.secondaryCta} ↓
+              </button>
+
+              <button
+                type="button"
+                tabIndex={isBackgroundRevealLayer ? -1 : undefined}
+                onClick={() => {
+                  trackEvent('tengo_un_proyecto_click', { location: 'hero_cover' });
+                  onStartProjectContact();
+                }}
+                className="whitespace-nowrap shrink-0 bg-[#0B0B0B] hover:bg-[#1E1E1E] text-[#F6F2EA] text-sm sm:text-base font-normal px-6 py-3 transition-colors min-h-[44px] inline-flex items-center"
+              >
+                {SITE_COPY.hero.primaryCta} ↗
+              </button>
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-between pt-4">
+            <p className="text-xs sm:text-sm font-normal text-[#0B0B0B]/85 max-w-md leading-relaxed">
+              {SITE_COPY.tagline}
+            </p>
           </div>
         </div>
-
-        <div className="relative z-10 flex items-center justify-between pt-4">
-          <p className="text-xs sm:text-sm font-normal text-[#0B0B0B]/85 max-w-md leading-relaxed">
-            {SITE_COPY.tagline}
-          </p>
-        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderFacadeLayer = (isSplitTwin: boolean) => (
     <div
@@ -433,19 +446,27 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       }`}
       aria-hidden={isSplitTwin ? true : undefined}
     >
-      {/* Fondo arquitectónico gris real 01-fachada.png */}
+      {/* Fondo arquitectónico gris real en AVIF/WebP */}
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
-        <img
-          src={FACHADA_BG}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-right md:object-center opacity-90"
-        />
+        <picture>
+          <source srcSet={FACHADA_AVIF} type="image/avif" />
+          <source srcSet={FACHADA_WEBP} type="image/webp" />
+          <img
+            src={FACHADA_WEBP}
+            width={1536}
+            height={1024}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+            alt=""
+            className="w-full h-full object-cover object-right md:object-center opacity-90"
+          />
+        </picture>
         <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/75 md:via-[#0B0B0B]/45 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-[#0B0B0B]/60" />
       </div>
 
-      {/* Rendija real sobre toda la fachada que deja ver el rojo #FF1A17 debajo de la tinta */}
+      {/* Rendija real sobre toda la fachada */}
       {readyToDraw && slitSvgPath && (
         <svg
           aria-hidden="true"
@@ -477,6 +498,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       {splittingOpen && inkSnapshotUrl && (
         <img
           src={inkSnapshotUrl}
+          width={viewportSize.w}
+          height={viewportSize.h}
           alt=""
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-25 w-full h-full"
@@ -485,9 +508,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
       <div aria-hidden="true" className="h-16 sm:h-24" />
 
-      {/* Zona central sobre la fachada */}
       <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-        {/* Columna izquierda: Contexto + Titular + CTA / Ráyalo */}
         <div className="lg:col-span-7 relative">
           {!readyToDraw && (
             <p className="text-xs sm:text-sm font-normal text-[#A8A29E] mb-3 max-w-md">
@@ -570,7 +591,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
         </div>
 
-        {/* Columna derecha: Tachón rojo apoyado en la cornisa solo tras el primer clic */}
         <div className="lg:col-span-5 relative flex items-end justify-end min-h-[150px] sm:min-h-[260px] pointer-events-none">
           {readyToDraw && (
             <div className="relative w-full max-w-[260px] sm:max-w-[340px] flex flex-col items-end">
@@ -585,7 +605,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
       </div>
 
-      {/* Lienzo interactivo sobre TODA la pantalla al pulsar «Ver planes mensuales» */}
       {readyToDraw && !splittingOpen && !isSplitTwin && (
         <canvas
           ref={canvasRef}
@@ -612,20 +631,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         entered || splittingOpen ? 'bg-[#FF1A17] text-[#0B0B0B]' : 'bg-[#0B0B0B] text-[#F6F2EA]'
       }`}
     >
-      {/* Salto accesible por teclado al enfocar con Tab */}
-      {!entered && (
-        <button
-          type="button"
-          onClick={onRevealStudio}
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:right-4 focus:z-50 focus:bg-[#FF1A17] focus:text-[#0B0B0B] focus:px-4 focus:py-2.5 focus:text-sm"
-        >
-          Saltar intro
-        </button>
-      )}
-
       {!entered ? (
         <div className="relative min-h-[100dvh] w-full">
-          {/* Portada roja #FF1A17 ya lista debajo durante el corte para transición sin parpadeo */}
           {splittingOpen && (
             <div aria-hidden="true" className="absolute inset-0 z-0">
               {renderRedCoverContent(true)}
@@ -639,7 +646,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               data-testid="facade-split-stage"
               className="relative z-10 min-h-[100dvh] w-full overflow-hidden pointer-events-none"
             >
-              {/* Mitad superior de la fachada (imagen + letras juntas) */}
               <motion.div
                 initial={{ x: 0, y: 0, rotate: 0 }}
                 animate={{
@@ -656,7 +662,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 {renderFacadeLayer(false)}
               </motion.div>
 
-              {/* Mitad inferior de la fachada recortada al ángulo real del trazo */}
               <motion.div
                 aria-hidden="true"
                 initial={{ x: 0, y: 0, rotate: 0 }}

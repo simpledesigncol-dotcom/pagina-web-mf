@@ -5,13 +5,15 @@ import {
   CASES_LIST,
   CaseSlug,
   CaseStudy,
-  buildCaseQueryPath,
+  buildCasePath,
 } from '../data/content';
+import { trackEvent } from '../utils/analytics';
 import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
 
 interface CasesSectionProps {
   activeCase: CaseSlug;
   activeClipId: string;
+  isCaseRoute?: boolean;
   onSwitchCase: (slug: CaseSlug, clipId: string) => void;
   onSelectClip: (clipId: string) => void;
   onStartProjectFromCase: (clientName: string) => void;
@@ -24,24 +26,17 @@ function formatSeconds(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-/**
- * <CasesSection /> — NUESTRAS CAMPAÑAS (reproductor directo automático)
- * 1. Primer nivel: selector de clientes («Pepe y Roni», «KFC × Dayro Moreno», «Supermercados Comunal»).
- * 2. Los videos arrancan automáticamente al cargar o al cambiar de pieza/cliente.
- * 3. Dentro de «Pepe y Roni»: tres fichas hermanas con enlace directo propio:
- *    - «Las filas no son aburridas» (papayera + fila + resultados Pizza Master 2025/2026)
- *    - «El horno» / «Horno en la calle»
- *    - «Jacobsen» / «Pepe y Roni × Jacobsen»
- */
 export const CasesSection: React.FC<CasesSectionProps> = ({
   activeCase,
   activeClipId,
+  isCaseRoute = false,
   onSwitchCase,
   onSelectClip,
   onStartProjectFromCase,
 }) => {
   const prefersReduced = useReducedMotion();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const trackedPlaybackKeyRef = useRef<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoMuted, setVideoMuted] = useState(true);
@@ -76,6 +71,17 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
     const vid = videoRef.current;
     if (!vid || !activeVideoUrl) {
       setIsPlaying(false);
+      if (currentCase.youtubeId) {
+        const key = `${currentCase.slug}:youtube`;
+        if (trackedPlaybackKeyRef.current !== key) {
+          trackedPlaybackKeyRef.current = key;
+          trackEvent('caso_reproduccion', {
+            slug: currentCase.slug,
+            cliente: currentCase.client,
+            pieza: activeTitle,
+          });
+        }
+      }
       return;
     }
     vid.muted = videoMuted;
@@ -84,7 +90,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
         setIsPlaying(false);
       });
     }
-  }, [activeCase, activeClipId, activeVideoUrl, prefersReduced, videoMuted]);
+  }, [activeCase, activeClipId, activeTitle, activeVideoUrl, currentCase.client, currentCase.slug, currentCase.youtubeId, prefersReduced, videoMuted]);
 
   const pauseCurrentVideo = () => {
     const vid = videoRef.current;
@@ -95,11 +101,11 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
   };
 
   const buildShareUrl = (overrideClipId?: string) => {
-    const queryPath = buildCaseQueryPath(
+    const casePath = buildCasePath(
       currentCase.slug,
       overrideClipId ?? activeClip?.id
     );
-    return `${window.location.origin}${window.location.pathname}${queryPath}`;
+    return `${window.location.origin}${casePath}`;
   };
 
   const handleSelectProject = (nextSlug: CaseSlug) => {
@@ -249,15 +255,18 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
         </div>
       </div>
 
-      {/* Contenido directo: historia + fichas hermanas a la izquierda y video 9:16 reproduciéndose a la derecha */}
+      {/* Contenido directo: historia + fichas hermanas a la izquierda y video 9:16 a la derecha */}
       <div className="mx-auto w-full max-w-[1360px] px-6 md:px-12 pt-8 lg:pt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         <div className="lg:col-span-6 space-y-6">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <img
                 src={currentCase.logo}
+                width={40}
+                height={40}
+                loading="lazy"
+                decoding="async"
                 alt={currentCase.logoAlt}
-                referrerPolicy="no-referrer"
                 className={`w-10 h-10 object-cover shrink-0 ${
                   currentCase.slug === 'kfc'
                     ? 'bg-white p-1 rounded-md object-contain'
@@ -269,9 +278,15 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
               </span>
             </div>
 
-            <h3 className="text-[clamp(1.6rem,2.6vw,2.25rem)] font-normal tracking-[-0.025em] leading-[1.12] text-[#F6F2EA]">
-              {activeTitle}
-            </h3>
+            {isCaseRoute ? (
+              <h1 className="text-[clamp(1.6rem,2.6vw,2.25rem)] font-normal tracking-[-0.025em] leading-[1.12] text-[#F6F2EA]">
+                {activeTitle}
+              </h1>
+            ) : (
+              <h3 className="text-[clamp(1.6rem,2.6vw,2.25rem)] font-normal tracking-[-0.025em] leading-[1.12] text-[#F6F2EA]">
+                {activeTitle}
+              </h3>
+            )}
 
             <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
               {activeCredit}
@@ -325,7 +340,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
               >
                 {currentCase.clips.map((clip) => {
                   const isSelected = clip.id === activeClip?.id;
-                  const directHref = buildCaseQueryPath(currentCase.slug, clip.id);
+                  const directHref = buildCasePath(currentCase.slug, clip.id);
                   return (
                     <div
                       key={clip.id}
@@ -416,7 +431,13 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
 
             <button
               type="button"
-              onClick={() => onStartProjectFromCase(currentCase.client)}
+              onClick={() => {
+                trackEvent('tengo_un_proyecto_click', {
+                  location: 'case_section',
+                  cliente: currentCase.client,
+                });
+                onStartProjectFromCase(currentCase.client);
+              }}
               className="inline-flex items-center gap-1.5 text-sm font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px] whitespace-nowrap"
             >
               <span>Tengo un proyecto ↗</span>
@@ -424,7 +445,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
           </div>
         </div>
 
-        {/* Columna derecha: reproductor directo 9:16 con reproducción automática */}
+        {/* Columna derecha: reproductor 9:16 siempre silenciado por defecto */}
         <div className="lg:col-span-6 flex flex-col items-center lg:items-end">
           {activeVideoUrl ? (
             <div className="w-full max-w-[285px] sm:max-w-[300px] space-y-3">
@@ -435,7 +456,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                   autoPlay={!prefersReduced}
                   loop
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   muted={videoMuted}
                   poster={activePoster}
                   src={activeVideoUrl}
@@ -443,7 +464,18 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                   onLoadedMetadata={(e) => {
                     setDuration(e.currentTarget.duration || 0);
                   }}
-                  onPlay={() => setIsPlaying(true)}
+                  onPlay={() => {
+                    setIsPlaying(true);
+                    const key = `${currentCase.slug}:${activeClip?.id ?? 'main'}`;
+                    if (trackedPlaybackKeyRef.current !== key) {
+                      trackedPlaybackKeyRef.current = key;
+                      trackEvent('caso_reproduccion', {
+                        slug: currentCase.slug,
+                        cliente: currentCase.client,
+                        pieza: activeTitle,
+                      });
+                    }
+                  }}
                   onPause={() => setIsPlaying(false)}
                   onTimeUpdate={(e) => {
                     setCurrentTime(e.currentTarget.currentTime);
@@ -516,6 +548,7 @@ export const CasesSection: React.FC<CasesSectionProps> = ({
                   key={currentCase.youtubeId}
                   src={`https://www.youtube-nocookie.com/embed/${currentCase.youtubeId}?autoplay=1&mute=1&loop=1&playlist=${currentCase.youtubeId}&rel=0&modestbranding=1&playsinline=1&controls=1`}
                   title={`${currentCase.client} — ${currentCase.credit}`}
+                  loading="lazy"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
                   className="w-full h-full border-0"

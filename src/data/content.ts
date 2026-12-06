@@ -1,26 +1,19 @@
-export const SITE_ORIGIN = 'https://malafamaco.netlify.app';
-
 export interface RouteMeta {
   path: string;
+  caseSlug: 'pepe-y-roni' | 'kfc' | 'pinilla' | null;
   title: string;
   description: string;
   ogImage: string;
+  is404: boolean;
 }
 
-export const ROUTE_META: Record<string, RouteMeta> = {
-  '/': {
-    path: '/',
-    title: 'MALA FAMA — Que hablen.',
-    description:
-      'Dirección creativa para marcas, artistas y proyectos independientes. Campañas en calle y producción audiovisual.',
-    ogImage: `${SITE_ORIGIN}/og/og-home.png`,
-  },
-};
-
-export function getRouteMeta(pathname: string): RouteMeta {
-  const normalized = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
-  return ROUTE_META[normalized] ?? ROUTE_META['/'];
-}
+export {
+  SITE_ORIGIN,
+  ROUTE_META,
+  getRouteMeta,
+  isKnownRoutePath,
+  normalizePathname,
+} from './seoRoutes.mjs';
 
 export type CaseSlug = 'pepe-y-roni' | 'kfc' | 'pinilla';
 
@@ -59,13 +52,13 @@ export const CASES_LIST: CaseStudy[] = [
     slug: 'pepe-y-roni',
     client: 'Pepe y Roni',
     shortLabel: 'Pepe y Roni',
-    logo: '/assets/logos/pepe-y-roni.png',
+    logo: '/assets/logos/pepe-y-roni.webp',
     logoAlt: 'Logo de Pepe y Roni',
     title: 'Las filas no son aburridas',
     credit: 'Concepto y activación en calle',
     description:
       'En el Pizza Master las filas eran larguísimas y nadie pensaba en quienes esperaban. Pepe y Roni ya tenía una gran pizza. Trajimos una papayera, armamos la fiesta en la fila y la espera se volvió el lugar donde todos querían estar.',
-    poster: '/assets/posters/pepe-y-roni.jpg',
+    poster: '/assets/posters/pepe-y-roni.webp',
     videoUrl: '/media/pepe-filas.mp4',
     clips: [
       {
@@ -78,7 +71,7 @@ export const CASES_LIST: CaseStudy[] = [
           'En el Pizza Master las filas eran larguísimas y nadie pensaba en quienes esperaban. Pepe y Roni ya tenía una gran pizza. Trajimos una papayera, armamos la fiesta en la fila y la espera se volvió el lugar donde todos querían estar.',
         resultsTitle: 'Premios · Pepe y Roni en el Pizza Master',
         results: ['2025 · Entre los 5 mejores', '2026 · Ganadores'],
-        poster: '/assets/posters/pepe-y-roni.jpg',
+        poster: '/assets/posters/pepe-y-roni.webp',
         videoUrl: '/media/pepe-filas.mp4',
       },
       {
@@ -89,7 +82,7 @@ export const CASES_LIST: CaseStudy[] = [
         credit: 'Activación y producción en calle',
         description:
           'Sacamos el horno de Pepe y Roni sobre la plataforma de un camión para hornear pizzas en movimiento y llevarlas recién salidas del fuego directo a la calle.',
-        poster: '/assets/posters/pepe-horno.jpg',
+        poster: '/assets/posters/pepe-horno.webp',
         videoUrl: '/media/pepe-horno-calle.mp4',
       },
       {
@@ -100,7 +93,7 @@ export const CASES_LIST: CaseStudy[] = [
         credit: 'Dirección creativa y producción',
         description:
           'Colaboración entre Pepe y Roni y Jacobsen para presentar la edición de temporada por Oktoberfest.',
-        poster: '/assets/posters/pepe-perroni.jpg',
+        poster: '/assets/posters/pepe-perroni.webp',
         videoUrl: '/media/pepe-lanzamiento.mp4',
       },
     ],
@@ -110,13 +103,13 @@ export const CASES_LIST: CaseStudy[] = [
     slug: 'kfc',
     client: 'KFC × Dayro Moreno',
     shortLabel: 'KFC',
-    logo: '/assets/logos/kfc.png',
+    logo: '/assets/logos/kfc.webp',
     logoAlt: 'Logo de KFC',
     title: 'KFC × Dayro Moreno',
     credit: 'Grabación y edición',
     description:
       'Estuvimos detrás de cámara en la campaña de KFC con Dayro Moreno. Después del rodaje, elegimos las tomas y armamos el corte que ves aquí.',
-    poster: '/assets/posters/kfc-dayro-moreno.jpg',
+    poster: '/assets/posters/kfc-dayro-moreno.webp',
     videoUrl: null,
     youtubeId: 'KFKM0zfORiQ',
     clips: [],
@@ -126,13 +119,13 @@ export const CASES_LIST: CaseStudy[] = [
     slug: 'pinilla',
     client: 'Supermercados Comunal',
     shortLabel: 'Comunal',
-    logo: '/assets/logos/julian-pinilla.jpg',
+    logo: '/assets/logos/julian-pinilla.webp',
     logoAlt: 'El chico de la ruana — Julián Pinilla',
     title: 'El chico de la ruana · Julián Pinilla',
     credit: 'Dirección audiovisual',
     description:
       'Socotá había vivido un derrumbe. Allí cubrimos la campaña de Supermercados Comunal con Julián Pinilla, el chico de la ruana.',
-    poster: '/assets/posters/julian-pinilla.jpg',
+    poster: '/assets/posters/julian-pinilla.webp',
     videoUrl: '/media/julian-pinilla.mp4',
     clips: [
       {
@@ -143,12 +136,19 @@ export const CASES_LIST: CaseStudy[] = [
         credit: 'Dirección audiovisual',
         description:
           'Socotá había vivido un derrumbe. Allí cubrimos la campaña de Supermercados Comunal con Julián Pinilla, el chico de la ruana.',
-        poster: '/assets/posters/julian-pinilla.jpg',
+        poster: '/assets/posters/julian-pinilla.webp',
         videoUrl: '/media/julian-pinilla.mp4',
       },
     ],
   },
 ];
+
+export function parseCaseSlug(rawSlug: string | null | undefined): CaseSlug | null {
+  if (!rawSlug) return null;
+  const normalized = rawSlug.trim().toLowerCase();
+  const matched = CASES_LIST.find((c) => c.slug === normalized);
+  return matched?.slug ?? null;
+}
 
 export function resolveCaseClipId(slug: CaseSlug, rawClip: string): string {
   const caseItem = CASES_LIST.find((c) => c.slug === slug);
@@ -163,13 +163,14 @@ export function resolveCaseClipId(slug: CaseSlug, rawClip: string): string {
   return matched?.id ?? caseItem.clips[0].id;
 }
 
-export function buildCaseQueryPath(slug: CaseSlug, clipId?: string): string {
-  const params = new URLSearchParams();
-  params.set('proyecto', slug);
-  if (clipId) {
-    params.set('corte', clipId);
+export function buildCasePath(slug: CaseSlug, clipId?: string): string {
+  const basePath = `/jugadas/${slug}`;
+  const caseItem = CASES_LIST.find((c) => c.slug === slug);
+  const defaultClipId = caseItem?.clips[0]?.id ?? '';
+  if (clipId && defaultClipId && clipId !== defaultClipId) {
+    return `${basePath}?corte=${encodeURIComponent(clipId)}`;
   }
-  return `?${params.toString()}#proyectos`;
+  return basePath;
 }
 
 export interface DifferenceFront {
@@ -240,7 +241,9 @@ export const CAMPAIGN_INSIDE = {
       clipId: 'fila',
       step: '01 · La idea',
       caption: 'Convertir la espera en fiesta callejera',
-      poster: '/assets/posters/pepe-y-roni.jpg',
+      poster: '/assets/posters/pepe-y-roni.webp',
+      posterWidth: 360,
+      posterHeight: 640,
       videoUrl: '/media/pepe-filas.mp4',
       startSec: 38,
       endSec: 59,
@@ -249,7 +252,9 @@ export const CAMPAIGN_INSIDE = {
       clipId: 'horno',
       step: '02 · Ejecución',
       caption: 'Horno de leña encendido sobre un camión',
-      poster: '/assets/posters/pepe-horno-real.jpg',
+      poster: '/assets/posters/pepe-horno-real.webp',
+      posterWidth: 360,
+      posterHeight: 640,
       videoUrl: '/media/pepe-horno-calle.mp4',
       startSec: 0,
       endSec: 12.5,
@@ -274,8 +279,6 @@ export const CONTACT_INTENTS: ContactIntentOption[] = [
   },
 ];
 
-export const CONTACT_RECIPIENT_EMAIL = 'malafamacol@gmail.com';
-
 export const SOCIAL_LINKS = {
   instagram: {
     label: 'Instagram',
@@ -298,13 +301,8 @@ export function isValidPhone(raw: string): boolean {
   return digits.length >= 7 && digits.length <= 15;
 }
 
-/**
- * Canal institucional de contacto de MALA FAMA.
- * Envía los mensajes por `POST /api/contact` hacia `malafamacol@gmail.com`.
- */
 export const CONTACT_CHANNEL_CONFIG = {
   endpoint: '/api/contact',
-  recipientEmail: CONTACT_RECIPIENT_EMAIL,
   openStudioCta: 'Escribir al estudio',
   formTitle: 'Escribir a MALA FAMA',
   nameLabel: 'Nombre o empresa',

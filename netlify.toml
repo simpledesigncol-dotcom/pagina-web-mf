@@ -5,14 +5,35 @@
 [functions]
   directory = "netlify/functions"
 
-# Enruta las llamadas de formulario de la web hacia la función serverless en Netlify
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+
 [[redirects]]
   from = "/api/contact"
   to = "/.netlify/functions/contact"
   status = 200
 
-# Respaldo SPA para cualquier otra ruta desconocida (los archivos estáticos por ruta en dist/ se sirven primero)
+[[redirects]]
+  from = "/jugadas/pepe-y-roni"
+  to = "/jugadas/pepe-y-roni/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/jugadas/kfc"
+  to = "/jugadas/kfc/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/jugadas/pinilla"
+  to = "/jugadas/pinilla/index.html"
+  status = 200
+
 [[redirects]]
   from = "/*"
-  to = "/index.html"
-  status = 200
+  to = "/404.html"
+  status = 404

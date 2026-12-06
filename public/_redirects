@@ -1,0 +1,6 @@
+/api/contact  /.netlify/functions/contact  200
+/jugadas/pepe-y-roni  /jugadas/pepe-y-roni/index.html  200
+/jugadas/pepe-y-roni/*  /jugadas/pepe-y-roni/index.html  200
+/jugadas/kfc  /jugadas/kfc/index.html  200
+/jugadas/pinilla  /jugadas/pinilla/index.html  200
+/*  /404.html  404

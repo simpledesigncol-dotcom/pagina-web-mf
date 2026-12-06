@@ -1,12 +1,23 @@
 /**
  * Motor ligero de sonido táctil basado en Web Audio API (sin archivos MP3 externos).
- * Genera el golpe seco de sello de tinta ("thunk") sobre papel y un trazo breve de marcador.
+ * Nunca se reproduce automáticamente: requiere activación explícita previa del usuario.
  */
 
 let sharedAudioCtx: AudioContext | null = null;
 
+function hasUserActivation(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & {
+    userActivation?: { hasBeenActive: boolean; isActive: boolean };
+  };
+  if (nav.userActivation) {
+    return nav.userActivation.hasBeenActive || nav.userActivation.isActive;
+  }
+  return true;
+}
+
 function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !hasUserActivation()) return null;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
@@ -34,7 +45,6 @@ export function playStampThunk(muted = false): void {
 
   const now = ctx.currentTime;
 
-  // 1. Cuerpo grave del golpe de madera y caucho contra la mesa
   const thumpOsc = ctx.createOscillator();
   const thumpGain = ctx.createGain();
   thumpOsc.type = 'triangle';
@@ -49,7 +59,6 @@ export function playStampThunk(muted = false): void {
   thumpOsc.start(now);
   thumpOsc.stop(now + 0.15);
 
-  // 2. Transiente seco de papel y tinta al estampar
   const bufferSize = Math.floor(ctx.sampleRate * 0.055);
   const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const output = noiseBuffer.getChannelData(0);

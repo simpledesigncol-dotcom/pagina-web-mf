@@ -8,14 +8,6 @@ interface CampaignInsideSectionProps {
   onScrollToCampaigns: () => void;
 }
 
-/**
- * <CampaignInsideSection />
- * Explica por dentro el caso real de Pepe y Roni:
- * - El reto inicial («Vamos a lanzar una pizza» / «¿Qué hacemos con la fila?»).
- * - «01 · La idea» y «02 · Cómo la ejecutamos» visibles y legibles sin rodeos.
- * - Portada renovada con dos escenas reales en formato vertical 9:16 (la fiesta en
- *   la fila + el horno sobre el camión) sin estirar fotos ni dejar huecos negros.
- */
 export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
   onOpenCampaign,
   onScrollToCampaigns,
@@ -42,7 +34,6 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
       className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] border-t border-white/10 py-14 md:py-20 scroll-mt-14"
     >
       <div className="mx-auto max-w-[1360px] px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-        {/* Columna izquierda: reto, la idea y cómo la ejecutamos */}
         <div className="lg:col-span-6 flex flex-col items-start gap-5">
           <div className="space-y-3">
             <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
@@ -77,7 +68,6 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
             </div>
           </div>
 
-          {/* Desglose directo: La idea + Cómo la ejecutamos */}
           <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/10">
             <button
               type="button"
@@ -118,7 +108,6 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
             </button>
           </div>
 
-          {/* Acciones: abrir la campaña en el reproductor o bajar a Nuestras campañas */}
           <div className="pt-1 flex flex-wrap items-center gap-6">
             <button
               type="button"
@@ -138,7 +127,6 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
           </div>
         </div>
 
-        {/* Columna derecha: díptico 9:16 real de la idea (en la fila) y la ejecución (horno en la calle) */}
         <div className="lg:col-span-6 grid grid-cols-2 gap-4 sm:gap-5 items-start">
           {CAMPAIGN_INSIDE.scenes.map((scene, idx) => {
             const isFocused = focusedSceneIndex === idx;
@@ -163,8 +151,11 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
                   {prefersReduced ? (
                     <img
                       src={scene.poster}
+                      width={scene.posterWidth}
+                      height={scene.posterHeight}
+                      loading="lazy"
+                      decoding="async"
                       alt={scene.caption}
-                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   ) : (

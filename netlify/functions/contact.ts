@@ -1,32 +1,21 @@
-import {
-  CONTACT_RECIPIENT_EMAIL,
-  isValidEmail,
-  isValidPhone,
-} from '../../src/data/content';
+import { isValidEmail, isValidPhone } from '../../src/data/content';
+
+const DEFAULT_RECIPIENT_EMAIL = 'malafamaacol@gmail.com';
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  'X-Content-Type-Options': 'nosniff',
+};
 
 export async function handler(event: {
   httpMethod: string;
   body: string | null;
-  headers?: Record<string, string | undefined>;
-  queryStringParameters?: Record<string, string | undefined>;
 }) {
   if (event.httpMethod !== 'POST') {
     return {
       statusCode: 405,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ ok: false, error: 'Método no permitido' }),
-    };
-  }
-
-  if (event.queryStringParameters?.simulateError === '1') {
-    return {
-      statusCode: 503,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ok: false,
-        error:
-          'No pudimos enviar el mensaje en este intento. Tus datos siguen intactos para reintentar.',
-      }),
     };
   }
 
@@ -38,6 +27,7 @@ export async function handler(event: {
     message?: string;
     problem?: string;
     contact?: string;
+    'bot-field'?: string;
   } = {};
 
   try {
@@ -45,8 +35,16 @@ export async function handler(event: {
   } catch {
     return {
       statusCode: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ ok: false, error: 'Formato inválido' }),
+    };
+  }
+
+  if (typeof parsed['bot-field'] === 'string' && parsed['bot-field'].trim().length > 0) {
+    return {
+      statusCode: 200,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ ok: true, receivedAt: new Date().toISOString() }),
     };
   }
 
@@ -71,7 +69,7 @@ export async function handler(event: {
   if (name.length < 2) {
     return {
       statusCode: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: false,
         error: 'Cuéntanos tu nombre o el de tu empresa.',
@@ -82,7 +80,7 @@ export async function handler(event: {
   if (!isValidPhone(phone)) {
     return {
       statusCode: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: false,
         error: 'Ingresa un número de teléfono válido para contactarte.',
@@ -93,7 +91,7 @@ export async function handler(event: {
   if (!isValidEmail(contact)) {
     return {
       statusCode: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: false,
         error: 'Ingresa un correo válido para responderte.',
@@ -104,7 +102,7 @@ export async function handler(event: {
   if (message.length < 4) {
     return {
       statusCode: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: false,
         error: 'Cuéntanos en pocas líneas qué tienes en mente antes de enviar.',
@@ -115,13 +113,25 @@ export async function handler(event: {
   const actaId = `MF-${Date.now().toString(36).toUpperCase()}`;
   const receivedAt = new Date().toISOString();
   const recipientEmail =
-    (process.env.CONTACT_RECIPIENT_EMAIL ?? '').trim() || CONTACT_RECIPIENT_EMAIL;
+    (process.env.CONTACT_RECIPIENT_EMAIL ?? '').trim() || DEFAULT_RECIPIENT_EMAIL;
   const webhookUrl = (process.env.CONTACT_WEBHOOK_URL ?? '').trim();
   const resendApiKey = (process.env.RESEND_API_KEY ?? '').trim();
 
+  let validWebhookUrl = '';
   if (webhookUrl) {
     try {
-      const upstream = await fetch(webhookUrl, {
+      const parsedWebhook = new URL(webhookUrl);
+      if (parsedWebhook.protocol === 'https:' || parsedWebhook.protocol === 'http:') {
+        validWebhookUrl = parsedWebhook.toString();
+      }
+    } catch {
+      // Ignore malformed webhook URL
+    }
+  }
+
+  if (validWebhookUrl) {
+    try {
+      const upstream = await fetch(validWebhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -136,40 +146,24 @@ export async function handler(event: {
           message,
           receivedAt,
         }),
+        signal: AbortSignal.timeout(8000),
       });
 
-      if (!upstream.ok) {
+      if (upstream.ok) {
         return {
-          statusCode: 502,
-          headers: { 'Content-Type': 'application/json' },
+          statusCode: 200,
+          headers: JSON_HEADERS,
           body: JSON.stringify({
-            ok: false,
-            error:
-              'El buzón del estudio no confirmó la recepción. Tus datos siguen intactos para reintentar.',
+            ok: true,
+            actaId,
+            intent: intent || null,
+            sourceProject: sourceProject || null,
+            receivedAt,
           }),
         };
       }
-
-      return {
-        statusCode: 200,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ok: true,
-          actaId,
-          intent: intent || null,
-          sourceProject: sourceProject || null,
-          receivedAt,
-        }),
-      };
     } catch {
-      return {
-        statusCode: 502,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ok: false,
-          error: 'No hubo conexión con el buzón de MALA FAMA. Tus datos siguen intactos.',
-        }),
-      };
+      // Fall through to Resend / FormSubmit
     }
   }
 
@@ -205,7 +199,7 @@ export async function handler(event: {
       if (!resendRes.ok) {
         return {
           statusCode: 502,
-          headers: { 'Content-Type': 'application/json' },
+          headers: JSON_HEADERS,
           body: JSON.stringify({
             ok: false,
             error: 'No pudimos entregar el mensaje en este intento. Tus datos siguen intactos.',
@@ -215,7 +209,7 @@ export async function handler(event: {
 
       return {
         statusCode: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: JSON_HEADERS,
         body: JSON.stringify({
           ok: true,
           actaId,
@@ -227,7 +221,7 @@ export async function handler(event: {
     } catch {
       return {
         statusCode: 502,
-        headers: { 'Content-Type': 'application/json' },
+        headers: JSON_HEADERS,
         body: JSON.stringify({
           ok: false,
           error: 'No hubo conexión con el servicio de correo. Tus datos siguen intactos.',
@@ -237,6 +231,8 @@ export async function handler(event: {
   }
 
   try {
+    const originHeader =
+      process.env.URL?.replace(/\/+$/, '') || 'https://malafamaco.netlify.app';
     const formSubmitRes = await fetch(
       `https://formsubmit.co/ajax/${encodeURIComponent(recipientEmail)}`,
       {
@@ -244,6 +240,10 @@ export async function handler(event: {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          Origin: originHeader,
+          Referer: `${originHeader}/`,
+          'User-Agent':
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
         },
         body: JSON.stringify({
           _subject: `[MALA FAMA] ${intent || 'Nuevo proyecto'} — ${name}`,
@@ -256,6 +256,7 @@ export async function handler(event: {
           Proyecto_Referencia: sourceProject || 'Ninguno',
           Mensaje: message,
         }),
+        signal: AbortSignal.timeout(8000),
       }
     );
 
@@ -269,19 +270,19 @@ export async function handler(event: {
     if (!accepted) {
       return {
         statusCode: 503,
-        headers: { 'Content-Type': 'application/json' },
+        headers: JSON_HEADERS,
         body: JSON.stringify({
           ok: false,
           code: 'MAILBOX_ACTIVATION_REQUIRED',
           error:
-            'El buzón aún requiere activación inicial para recibir mensajes automáticos. Tus datos siguen intactos.',
+            'Falta activar el formulario una sola vez en la bandeja del estudio o configurar RESEND_API_KEY / CONTACT_WEBHOOK_URL. Tus datos siguen intactos.',
         }),
       };
     }
 
     return {
       statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: true,
         actaId,
@@ -293,10 +294,11 @@ export async function handler(event: {
   } catch {
     return {
       statusCode: 503,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: false,
-        error: 'No pudimos conectar con el buzón del estudio en este momento. Tus datos siguen intactos.',
+        error:
+          'El servicio de correo no respondió a tiempo. Para envío inmediato configura RESEND_API_KEY o CONTACT_WEBHOOK_URL; tus datos siguen intactos.',
       }),
     };
   }

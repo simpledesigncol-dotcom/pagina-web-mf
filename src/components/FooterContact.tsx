@@ -9,6 +9,7 @@ import {
   isValidEmail,
   isValidPhone,
 } from '../data/content';
+import { trackEvent } from '../utils/analytics';
 import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
 import { MalaFamaLogo } from './BrandMarks';
 import { TachonCharacter } from './TachonCharacter';
@@ -19,13 +20,6 @@ interface FooterContactProps {
   openTrigger?: number;
 }
 
-/**
- * <FooterContact /> — «¿QUÉ ESTÁS PREPARANDO?» + «Escribir a MALA FAMA»
- * - 4 opciones: Un lanzamiento, Una campaña en calle, Un rodaje y «Tengo otra cosa en mente».
- * - Al pasar el cursor o enfocar cualquier opción, el trazo rojo (#FF1A17) y el Tachón
- *   reaccionan al instante mirando y apuntando al motivo.
- * - Envía a `malafamacol@gmail.com` vía `/api/contact` e incluye acceso directo a Instagram.
- */
 export const FooterContact: React.FC<FooterContactProps> = ({
   sourceProject = null,
   onClearSourceProject,
@@ -44,11 +38,13 @@ export const FooterContact: React.FC<FooterContactProps> = ({
   const [phone, setPhone] = useState('');
   const [contact, setContact] = useState('');
   const [message, setMessage] = useState('');
+  const [botField, setBotField] = useState('');
 
   const [validationError, setValidationError] = useState('');
   const [submitState, setSubmitState] = useState<
     'idle' | 'submitting' | 'sent' | 'error'
   >('idle');
+  const [slowPending, setSlowPending] = useState(false);
   const [serverError, setServerError] = useState('');
   const [referenceId, setReferenceId] = useState<string | null>(null);
 
@@ -144,8 +140,52 @@ export const FooterContact: React.FC<FooterContactProps> = ({
     }
 
     setSubmitState('submitting');
+    setSlowPending(false);
+
+    const web3FormsKey = (
+      (import.meta.env.VITE_WEB3FORMS_ACCESS_KEY as string | undefined) ?? ''
+    ).trim();
+
+    const controller = new AbortController();
+    const slowTimerId = window.setTimeout(() => setSlowPending(true), 3500);
+    const timeoutId = window.setTimeout(() => controller.abort(), 16000);
 
     try {
+      if (web3FormsKey) {
+        const w3Res = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            access_key: web3FormsKey,
+            subject: `[MALA FAMA] ${selectedIntent || 'Nuevo proyecto'} — ${cleanName}`,
+            from_name: cleanName,
+            replyto: contact.trim(),
+            Nombre_o_Empresa: cleanName,
+            Telefono: cleanPhone,
+            Correo: contact.trim(),
+            Motivo: selectedIntent || 'Consulta general',
+            Proyecto_Referencia: sourceProject || 'Ninguno',
+            message: cleanMessage,
+          }),
+          signal: controller.signal,
+        });
+        const w3Payload = await w3Res.json().catch(() => ({}));
+        if (!w3Res.ok || w3Payload?.success !== true) {
+          throw new Error(
+            w3Payload?.message ||
+              'No pudimos entregar el mensaje en este intento. Tus datos siguen intactos.'
+          );
+        }
+        setReferenceId(`MF-${Date.now().toString(36).toUpperCase()}`);
+        setSubmitState('sent');
+        playStampThunk();
+        trackEvent('contacto_form_envio', {
+          status: 'success',
+          motivo: selectedIntent || 'Consulta general',
+        });
+        return;
+      }
+
       const res = await fetch(CONTACT_CHANNEL_CONFIG.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -156,27 +196,77 @@ export const FooterContact: React.FC<FooterContactProps> = ({
           phone: cleanPhone,
           contact: contact.trim(),
           message: cleanMessage,
+          'bot-field': botField,
         }),
+        signal: controller.signal,
       });
 
       const payload = await res.json().catch(() => ({}));
       if (!res.ok || payload?.ok !== true) {
+        if (window.location.hostname.endsWith('.netlify.app')) {
+          const encoded = new URLSearchParams({
+            'form-name': 'contacto',
+            'bot-field': botField,
+            intent: selectedIntent || 'Consulta general',
+            sourceProject: sourceProject || '',
+            name: cleanName,
+            phone: cleanPhone,
+            contact: contact.trim(),
+            message: cleanMessage,
+          }).toString();
+
+          const nfRes = await fetch('/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: encoded,
+            signal: controller.signal,
+          });
+          if (nfRes.ok) {
+            setReferenceId(`MF-NF-${Date.now().toString(36).toUpperCase()}`);
+            setSubmitState('sent');
+            playStampThunk();
+            trackEvent('contacto_form_envio', {
+              status: 'success',
+              motivo: selectedIntent || 'Consulta general',
+            });
+            return;
+          }
+        }
+
         throw new Error(
           payload?.error ||
-            'No pudimos enviar el mensaje. Tus datos siguen intactos para reintentar.'
+            'No pudimos completar el envío en este intento. Tus datos siguen intactos para reintentar.'
         );
       }
 
       setReferenceId(typeof payload.actaId === 'string' ? payload.actaId : null);
       setSubmitState('sent');
       playStampThunk();
+      trackEvent('contacto_form_envio', {
+        status: 'success',
+        motivo: selectedIntent || 'Consulta general',
+      });
     } catch (err) {
       setSubmitState('error');
-      setServerError(
-        err instanceof Error
-          ? err.message
-          : 'Error al enviar. Tu mensaje sigue intacto para reintentar.'
-      );
+      trackEvent('contacto_form_envio', {
+        status: 'error',
+        motivo: selectedIntent || 'Consulta general',
+      });
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setServerError(
+          'El servidor de correo tardó demasiado en responder. Tus datos siguen intactos para reintentar.'
+        );
+      } else {
+        setServerError(
+          err instanceof Error
+            ? err.message
+            : 'Error al enviar. Tu mensaje sigue intacto para reintentar.'
+        );
+      }
+    } finally {
+      window.clearTimeout(slowTimerId);
+      window.clearTimeout(timeoutId);
+      setSlowPending(false);
     }
   };
 
@@ -188,7 +278,6 @@ export const FooterContact: React.FC<FooterContactProps> = ({
         className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] py-16 lg:py-24 border-t border-white/10 overflow-hidden scroll-mt-14"
       >
         <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Columna izquierda: título + 4 opciones con trazo al pasar cursor + Tachón reactivo */}
           <div className="lg:col-span-6 space-y-7">
             <h2
               id="heading-contacto"
@@ -295,7 +384,6 @@ export const FooterContact: React.FC<FooterContactProps> = ({
             )}
           </div>
 
-          {/* En móvil aparece inmediatamente debajo del selector; en escritorio a la derecha */}
           <div ref={formContainerRef} className="lg:col-span-6 w-full">
             {submitState === 'sent' ? (
               <div role="status" aria-live="polite" className="space-y-6 pt-2 max-w-lg">
@@ -320,6 +408,7 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                     setPhone('');
                     setContact('');
                     setMessage('');
+                    setBotField('');
                     setComposerOpen(false);
                     setSelectedIntent(null);
                     setHoveredIntent(null);
@@ -334,11 +423,27 @@ export const FooterContact: React.FC<FooterContactProps> = ({
               </div>
             ) : composerOpen ? (
               <form
+                name="contacto"
+                method="POST"
+                data-netlify="true"
+                data-netlify-honeypot="bot-field"
                 onSubmit={handleSubmit}
                 noValidate
                 aria-labelledby="form-heading-mala-fama"
                 className="space-y-5 max-w-xl border-t lg:border-t-0 lg:border-l border-white/15 pt-8 lg:pt-2 lg:pl-10"
               >
+                <input type="hidden" name="form-name" value="contacto" />
+                <input
+                  type="text"
+                  name="bot-field"
+                  value={botField}
+                  onChange={(e) => setBotField(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
+
                 <div className="space-y-2">
                   <h3
                     id="form-heading-mala-fama"
@@ -469,9 +574,17 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                     className="bg-[#FF1A17] hover:bg-[#df1613] text-[#F6F2EA] text-sm sm:text-base font-normal px-6 py-3 transition-colors disabled:opacity-60 min-h-[44px] inline-flex items-center whitespace-nowrap"
                   >
                     {submitState === 'submitting'
-                      ? 'Enviando…'
+                      ? slowPending
+                        ? 'Conectando con el buzón…'
+                        : 'Enviando…'
                       : `${CONTACT_CHANNEL_CONFIG.submitLabel} →`}
                   </button>
+
+                  {submitState === 'submitting' && slowPending && (
+                    <span className="text-xs text-[#A8A29E]">
+                      Esperando confirmación del servidor de correo…
+                    </span>
+                  )}
                 </div>
               </form>
             ) : (
