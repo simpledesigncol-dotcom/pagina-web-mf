@@ -47,7 +47,6 @@ export interface CaseStudy {
   title: string;
   credit: string;
   description: string;
-  actionLabel: string;
   poster: string;
   videoUrl: string | null;
   youtubeId?: string;
@@ -66,7 +65,6 @@ export const CASES_LIST: CaseStudy[] = [
     credit: 'Concepto y activación en calle',
     description:
       'En el Pizza Master las filas eran larguísimas y nadie pensaba en quienes esperaban. Pepe y Roni ya tenía una gran pizza. Trajimos una papayera, armamos la fiesta en la fila y la espera se volvió el lugar donde todos querían estar.',
-    actionLabel: 'Ver la pieza',
     poster: '/assets/posters/pepe-y-roni.jpg',
     videoUrl: '/media/pepe-filas.mp4',
     clips: [
@@ -78,7 +76,7 @@ export const CASES_LIST: CaseStudy[] = [
         credit: 'Concepto y activación en calle',
         description:
           'En el Pizza Master las filas eran larguísimas y nadie pensaba en quienes esperaban. Pepe y Roni ya tenía una gran pizza. Trajimos una papayera, armamos la fiesta en la fila y la espera se volvió el lugar donde todos querían estar.',
-        resultsTitle: 'Pepe y Roni en el Pizza Master',
+        resultsTitle: 'Premios · Pepe y Roni en el Pizza Master',
         results: ['2025 · Entre los 5 mejores', '2026 · Ganadores'],
         poster: '/assets/posters/pepe-y-roni.jpg',
         videoUrl: '/media/pepe-filas.mp4',
@@ -118,7 +116,6 @@ export const CASES_LIST: CaseStudy[] = [
     credit: 'Grabación y edición',
     description:
       'Estuvimos detrás de cámara en la campaña de KFC con Dayro Moreno. Después del rodaje, elegimos las tomas y armamos el corte que ves aquí.',
-    actionLabel: 'Ver la pieza',
     poster: '/assets/posters/kfc-dayro-moreno.jpg',
     videoUrl: null,
     youtubeId: 'KFKM0zfORiQ',
@@ -130,23 +127,22 @@ export const CASES_LIST: CaseStudy[] = [
     client: 'Supermercados Comunal',
     shortLabel: 'Comunal',
     logo: '/assets/logos/julian-pinilla.jpg',
-    logoAlt: 'Julián Pinilla',
-    title: 'Julián Pinilla',
+    logoAlt: 'El chico de la ruana — Julián Pinilla',
+    title: 'El chico de la ruana · Julián Pinilla',
     credit: 'Dirección audiovisual',
     description:
-      'Socotá había vivido un derrumbe. Allí cubrimos la campaña de Supermercados Comunal con Julián Pinilla.',
-    actionLabel: 'Ver la pieza',
+      'Socotá había vivido un derrumbe. Allí cubrimos la campaña de Supermercados Comunal con Julián Pinilla, el chico de la ruana.',
     poster: '/assets/posters/julian-pinilla.jpg',
     videoUrl: '/media/julian-pinilla.mp4',
     clips: [
       {
         id: 'pieza',
-        aliases: ['julian-pinilla', 'comunal'],
-        shortLabel: 'Julián Pinilla',
-        label: 'Julián Pinilla',
+        aliases: ['julian-pinilla', 'comunal', 'chico-de-la-ruana'],
+        shortLabel: 'El chico de la ruana',
+        label: 'El chico de la ruana · Julián Pinilla',
         credit: 'Dirección audiovisual',
         description:
-          'Socotá había vivido un derrumbe. Allí cubrimos la campaña de Supermercados Comunal con Julián Pinilla.',
+          'Socotá había vivido un derrumbe. Allí cubrimos la campaña de Supermercados Comunal con Julián Pinilla, el chico de la ruana.',
         poster: '/assets/posters/julian-pinilla.jpg',
         videoUrl: '/media/julian-pinilla.mp4',
       },
@@ -167,6 +163,15 @@ export function resolveCaseClipId(slug: CaseSlug, rawClip: string): string {
   return matched?.id ?? caseItem.clips[0].id;
 }
 
+export function buildCaseQueryPath(slug: CaseSlug, clipId?: string): string {
+  const params = new URLSearchParams();
+  params.set('proyecto', slug);
+  if (clipId) {
+    params.set('corte', clipId);
+  }
+  return `?${params.toString()}#proyectos`;
+}
+
 export interface DifferenceFront {
   id: string;
   title: string;
@@ -179,20 +184,22 @@ export const STUDIO_DIFFERENCE = {
   headline: 'Qué hacemos',
   panelTitle: 'De lo típico a MALA FAMA',
   label: 'Lo de siempre',
+  ourWayLabel: 'MALA FAMA',
   help: 'Pasa sobre la frase o elige un servicio.',
   repeatLabel: 'Repetir gesto',
+  nextLabel: 'Una campaña, por dentro',
   fronts: [
     {
       id: 'direccion',
       title: 'Dirección creativa',
       agencyHabit: 'Otra presentación.',
       malaFamaWay:
-        'Trabajamos el concepto, el tono y la primera escena hasta que la idea se pueda contar en una frase.',
+        'Construimos el concepto, el tono y el arranque visual de cada campaña hasta que la idea tenga fuerza propia y se entienda de una.',
       caseSlug: 'pepe-y-roni' as CaseSlug,
     },
     {
       id: 'calle',
-      title: 'Activaciones en calle',
+      title: 'Activación en calle',
       agencyHabit: 'Repartir volantes.',
       malaFamaWay: 'Diseñamos lo que pasa en la calle y cómo participa la gente.',
       caseSlug: 'pepe-y-roni' as CaseSlug,
@@ -202,15 +209,15 @@ export const STUDIO_DIFFERENCE = {
       title: 'Producción audiovisual',
       agencyHabit: 'Un video de plantilla.',
       malaFamaWay:
-        'Planeamos el rodaje, grabamos y editamos cada pieza para el lugar donde se va a ver.',
+        'Planeamos, grabamos y cortamos piezas pensadas para el lugar exacto donde van a pegar, sin poses acartonadas ni fórmulas repetidas.',
       caseSlug: 'kfc' as CaseSlug,
     },
     {
       id: 'lanzamientos',
-      title: 'Lanzamientos y campañas',
+      title: 'Lanzamiento y campañas',
       agencyHabit: 'Poner “Ya disponible”.',
       malaFamaWay:
-        'Decidimos qué revelar antes del estreno, qué pasa el día de salida y qué contar después.',
+        'Preparamos el ruido antes del estreno, el impacto el día que sale y el seguimiento para que no muera al otro día.',
       caseSlug: 'pinilla' as CaseSlug,
     },
   ] satisfies DifferenceFront[],
@@ -267,16 +274,43 @@ export const CONTACT_INTENTS: ContactIntentOption[] = [
   },
 ];
 
+export const CONTACT_RECIPIENT_EMAIL = 'malafamacol@gmail.com';
+
+export const SOCIAL_LINKS = {
+  instagram: {
+    label: 'Instagram',
+    handle: '@_malafama.col',
+    url: 'https://www.instagram.com/_malafama.col/',
+  },
+};
+
+export function isValidEmail(raw: string): boolean {
+  const value = raw.trim();
+  if (value.length < 5 || value.length > 254) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+export function isValidPhone(raw: string): boolean {
+  const value = raw.trim();
+  if (value.length < 7 || value.length > 30) return false;
+  if (!/^[+\d\s().-]+$/.test(value)) return false;
+  const digits = value.replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 15;
+}
+
 /**
  * Canal institucional de contacto de MALA FAMA.
- * Envía los mensajes por `POST /api/contact` hacia el destino configurado en servidor.
+ * Envía los mensajes por `POST /api/contact` hacia `malafamacol@gmail.com`.
  */
 export const CONTACT_CHANNEL_CONFIG = {
   endpoint: '/api/contact',
+  recipientEmail: CONTACT_RECIPIENT_EMAIL,
   openStudioCta: 'Escribir al estudio',
   formTitle: 'Escribir a MALA FAMA',
-  messageLabel: '¿Qué tienes en mente?',
+  nameLabel: 'Nombre o empresa',
+  phoneLabel: 'Teléfono de contacto',
   emailLabel: 'Tu correo',
+  messageLabel: '¿Qué tienes en mente?',
   submitLabel: 'Enviar mensaje',
 };
 
@@ -285,16 +319,16 @@ export const SITE_COPY = {
   slogan: 'Que hablen.',
   tagline: 'Dirección creativa para marcas, artistas y proyectos independientes.',
   intro: {
+    eyebrow: 'Estudio creativo · Campañas, calle y producción audiovisual',
     headlineTop: 'Soluciones',
     headlineBottom: 'creativas 360',
     degree: '°',
-    primaryAction: 'Ver plan mensual',
-    skipAction: 'Saltar intro',
-    drawHint: 'Ráyalo.',
-    shortSkip: 'Saltar',
+    primaryAction: 'Ver planes mensuales',
+    primaryHint: 'Toca para abrir el marcador y romper la fachada',
+    drawCue: 'Raya sobre cualquier parte de la pantalla para entrar',
   },
   hero: {
     primaryCta: 'Tengo un proyecto',
-    secondaryCta: 'Ver nuestras campañas',
+    secondaryCta: 'Cómo trabajamos',
   },
 };

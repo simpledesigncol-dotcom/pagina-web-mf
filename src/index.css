@@ -116,7 +116,7 @@
 .mf-svc-reduced .mf-svc-actor {
   opacity: 1;
   left: 100%;
-  transform: translate(-9%, 65%) rotate(5deg);
+  transform: translate(-12%, 44%) rotate(4deg);
 }
 
 .mf-svc-reduced .mf-svc-ink {
@@ -174,7 +174,7 @@
   100% {
     opacity: 1;
     left: 100%;
-    transform: translate(-9%, 65%) rotate(5deg);
+    transform: translate(-12%, 44%) rotate(4deg);
   }
 }
 

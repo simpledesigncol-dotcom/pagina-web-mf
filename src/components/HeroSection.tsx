@@ -2,18 +2,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { SITE_COPY } from '../data/content';
 import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
-import { MalaFamaLogo, NormalizedStroke, RayaloGraffiti } from './BrandMarks';
+import { MalaFamaLogo, RayaloGraffiti } from './BrandMarks';
 import { CorbataCharacter } from './CorbataCharacter';
 import { TachonCharacter } from './TachonCharacter';
 
 interface HeroSectionProps {
   entered: boolean;
-  enteredViaDraw: boolean;
-  visitorStrokes: NormalizedStroke[];
-  onRevealStudio: (viaDraw: boolean, strokes?: NormalizedStroke[]) => void;
-  onScrollToProjects: () => void;
+  onRevealStudio: () => void;
+  onScrollToDifference: () => void;
   onStartProjectContact: () => void;
-  soundMuted: boolean;
 }
 
 interface Point {
@@ -50,27 +47,21 @@ function buildSlitPath(strokes: Point[][]): string {
 
 /**
  * <HeroSection />
- * 1. Primera carga: edificio gris en B&W, titular «Soluciones creativas 360°», «Ver plan mensual»,
- *    «Contacto» y «Saltar intro». Cero personajes, cero tinta, cero animación automática.
- * 2. Clic en «Ver plan mensual →»: aparece la nube gris con sello, cae el «°» y el Tachón
- *    ofrece el mango del marcador junto a «Ráyalo.». La fachada sigue intacta.
- * 3. Pointer Events (ratón, dedo, lápiz):
- *    - En móvil restringe captura táctil solo a la zona del titular para conservar el scroll fuera.
- *    - Cada movimiento pinta tinta #FF1A17 real y abre una rendija roja bajo la tinta.
- *    - Al cruzar >= 1/3 del ancho visible de línea, fachada e imagen + letras se parten
- *      siguiendo el ángulo real del trazo (600ms, sin parpadeos) usando un único <h1> semántico.
- * 4. Portada revelada: rojo #FF1A17 de borde a borde hasta hacer scroll, logo negro oficial
- *    con tachón crema (#FFF0D4) adaptado sobre MALA, «Que hablen.», «Ver proyectos ↓»
- *    y «Tengo un proyecto ↗».
+ * 1. Primera carga: edificio gris en B&W, titular «Soluciones creativas 360°» y botón grande
+ *    «Ver planes mensuales →». Sin barra de navegación ni botones extra encima.
+ * 2. Clic en «Ver planes mensuales →»: aparece la nube gris con sello, cae el «°» y el Tachón
+ *    ofrece el mango del marcador junto a «Ráyalo.».
+ * 3. Pointer Events en toda la pantalla (#inicio):
+ *    - Permite rayar libremente en cualquier parte de la pantalla.
+ *    - Cada movimiento pinta tinta #FF1A17 real y abre una rendija roja bajo el trazo.
+ *    - Al alcanzar >= 1/3 del ancho visible del titular, la fachada se parte en dos siguiendo
+ *      el ángulo y dirección del trazo hacia la portada roja #FF1A17.
  */
 export const HeroSection: React.FC<HeroSectionProps> = ({
   entered,
-  enteredViaDraw,
-  visitorStrokes,
   onRevealStudio,
-  onScrollToProjects,
+  onScrollToDifference,
   onStartProjectContact,
-  soundMuted,
 }) => {
   const prefersReduced = useReducedMotion();
 
@@ -84,10 +75,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const [hasInk, setHasInk] = useState(false);
   const [slitSvgPath, setSlitSvgPath] = useState('');
   const [slitProgress, setSlitProgress] = useState(0);
-  const [zoneSize, setZoneSize] = useState<{ w: number; h: number }>({ w: 480, h: 160 });
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({
+    w: 1280,
+    h: 720,
+  });
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const drawingZoneRef = useRef<HTMLDivElement>(null);
   const headlineLineRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -100,27 +93,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const lastSoundRef = useRef(0);
   const hasCompletedRef = useRef(false);
 
-  const handleSkipIntro = useCallback(() => {
-    onRevealStudio(false);
-  }, [onRevealStudio]);
-
-  // Salto por teclado (Escape) sin ocultar la pantalla inicial al cargar
+  // Salto accesible por teclado (Escape)
   useEffect(() => {
     if (entered) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        handleSkipIntro();
+        onRevealStudio();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [entered, handleSkipIntro]);
+  }, [entered, onRevealStudio]);
 
   const handleMonthlyPlanClick = () => {
     if (readyToDraw || entered) return;
     setReadyToDraw(true);
     setStampingNow(true);
-    playStampThunk(soundMuted);
+    playStampThunk();
 
     setLookOffset({ x: -0.65, y: -0.5 });
 
@@ -135,11 +124,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   const syncCanvasSize = useCallback(() => {
     const canvas = canvasRef.current;
-    const zone = drawingZoneRef.current;
-    if (!canvas || !zone || !readyToDraw || entered) return;
+    const container = containerRef.current;
+    if (!canvas || !container || !readyToDraw || entered) return;
 
-    const rect = zone.getBoundingClientRect();
-    setZoneSize({ w: Math.max(1, rect.width), h: Math.max(1, rect.height) });
+    const rect = container.getBoundingClientRect();
+    setViewportSize({ w: Math.max(1, rect.width), h: Math.max(1, rect.height) });
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const prevWidth = canvas.width;
@@ -194,16 +183,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       const cy = from.y + dy * t;
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
       ctx.fill();
 
       for (let b = -1; b <= 1; b += 2) {
-        const bristle = 7.5 + Math.sin(cx * 0.35 + cy * 0.25 + b) * 3.8;
+        const bristle = 8 + Math.sin(cx * 0.35 + cy * 0.25 + b) * 4;
         ctx.beginPath();
         ctx.arc(
           cx + perpX * bristle * b,
           cy + perpY * bristle * b,
-          2,
+          2.2,
           0,
           Math.PI * 2
         );
@@ -220,39 +209,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     };
   };
 
-  const normalizeVisitorStrokes = (allStrokes: Point[][]): NormalizedStroke[] => {
-    const zoneRect = drawingZoneRef.current?.getBoundingClientRect();
-    const lineRect = headlineLineRef.current?.getBoundingClientRect();
-    const allPts = allStrokes.flat();
-    const drawnMinX = allPts.length ? Math.min(...allPts.map((p) => p.x)) : 0;
-    const drawnMaxX = allPts.length ? Math.max(...allPts.map((p) => p.x)) : 100;
-    const width = Math.max(80, drawnMaxX - drawnMinX);
-    const minY = lineRect ? lineRect.top - (zoneRect?.top ?? 0) : 0;
-    const height = Math.max(40, (zoneRect?.height ?? 140) - minY);
-
-    return allStrokes
-      .filter((s) => s.length >= 2)
-      .map((s) => ({
-        points: s.map((pt) => ({
-          x: clamp((pt.x - drawnMinX) / width, 0, 1),
-          y: clamp((pt.y - minY) / height, 0.08, 0.92),
-        })),
-      }));
-  };
-
   const computeSplitGeometry = (allStrokes: Point[][]): SplitGeometry => {
     const containerRect = containerRef.current?.getBoundingClientRect();
-    const canvasRect = canvasRef.current?.getBoundingClientRect();
     const W = containerRect?.width || 1280;
     const H = containerRect?.height || 720;
-    const offsetX = (canvasRect?.left ?? 0) - (containerRect?.left ?? 0);
-    const offsetY = (canvasRect?.top ?? 0) - (containerRect?.top ?? 0);
 
-    const pts = allStrokes.flat().map((p) => ({
-      x: p.x + offsetX,
-      y: p.y + offsetY,
-    }));
-
+    const pts = allStrokes.flat();
     const first = pts[0] ?? { x: W * 0.15, y: H * 0.52 };
     const last = pts[pts.length - 1] ?? { x: W * 0.55, y: H * 0.48 };
     const rawDx = last.x - first.x;
@@ -270,10 +232,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
     const yLeft = midY - slope * midX;
     const yRight = midY + slope * (W - midX);
-    const yLeftPct = clamp((yLeft / H) * 100, 16, 84);
-    const yRightPct = clamp((yRight / H) * 100, 16, 84);
+    const yLeftPct = clamp((yLeft / H) * 100, 14, 86);
+    const yRightPct = clamp((yRight / H) * 100, 14, 86);
 
-    // Desplazamiento perpendicular + arrastre en la dirección real del trazo
     const alongDir = rawDx >= 0 ? 1 : -1;
     const cosA = Math.cos(lineAngle);
     const sinA = Math.sin(lineAngle);
@@ -299,7 +260,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     if (currentStrokeRef.current.length >= 2) {
       allStrokes.push([...currentStrokeRef.current]);
     }
-    const normalized = normalizeVisitorStrokes(allStrokes);
     const geom = computeSplitGeometry(allStrokes);
 
     try {
@@ -311,10 +271,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
     setSplitGeom(geom);
     setTachonSmiling(true);
-    playStampThunk(soundMuted);
+    playStampThunk();
 
     if (prefersReduced) {
-      onRevealStudio(true, normalized);
+      onRevealStudio();
       return;
     }
 
@@ -324,10 +284,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     window.setTimeout(() => {
       setSplittingOpen(true);
       window.setTimeout(() => {
-        onRevealStudio(true, normalized);
+        onRevealStudio();
       }, splitDuration);
     }, holdForSmile);
-  }, [onRevealStudio, prefersReduced, soundMuted]);
+  }, [onRevealStudio, prefersReduced]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!readyToDraw || entered || hasCompletedRef.current) return;
@@ -342,20 +302,28 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || !lastPointRef.current || entered || hasCompletedRef.current) {
+    if (!readyToDraw || entered || hasCompletedRef.current) return;
+
+    const container = containerRef.current;
+    if (container) {
+      const cRect = container.getBoundingClientRect();
+      const relX = ((e.clientX - cRect.left) / Math.max(cRect.width, 1)) * 2 - 1;
+      const relY = ((e.clientY - cRect.top) / Math.max(cRect.height, 1)) * 2 - 1;
+      setLookOffset({ x: relX, y: relY });
+    }
+
+    if (!isDrawingRef.current || !lastPointRef.current) {
       return;
     }
 
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
-    const zone = drawingZoneRef.current;
-    if (!canvas || !ctx || !zone) return;
+    if (!canvas || !ctx || !container) return;
 
     const curr = getLocalPoint(e.clientX, e.clientY);
     const prev = lastPointRef.current;
     const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
 
-    // Un toque corto (< 5px) espera en silencio sin manchar ni revelar
     if (!movedRef.current && dist < 5) return;
     movedRef.current = true;
     setHasInk(true);
@@ -366,15 +334,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     const allActive = [...completedStrokesRef.current, currentStrokeRef.current];
     setSlitSvgPath(buildSlitPath(allActive));
 
-    const zoneRect = zone.getBoundingClientRect();
-    setLookOffset({
-      x: (curr.x / Math.max(zoneRect.width, 1)) * 2 - 1,
-      y: (curr.y / Math.max(zoneRect.height, 1)) * 2 - 1,
-    });
-
     const now = Date.now();
     if (now - lastSoundRef.current > 180) {
-      playMarkerSlash(soundMuted);
+      playMarkerSlash();
       lastSoundRef.current = now;
     }
 
@@ -384,9 +346,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       coveredColumnsRef.current.add(col);
     }
 
+    const cRect = container.getBoundingClientRect();
     const visibleLineWidth =
-      headlineLineRef.current?.getBoundingClientRect().width ?? zoneRect.width * 0.72;
-    const requiredSpanPx = visibleLineWidth / 3;
+      headlineLineRef.current?.getBoundingClientRect().width ?? cRect.width * 0.45;
+    const requiredSpanPx = Math.min(visibleLineWidth / 3, cRect.width * 0.28);
     const drawnHorizontalSpanPx = coveredColumnsRef.current.size * 4;
     setSlitProgress(clamp(drawnHorizontalSpanPx / Math.max(requiredSpanPx, 1), 0, 1));
 
@@ -427,20 +390,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             className="w-[min(86vw,580px)] h-auto block"
             inkColor="#0B0B0B"
             slashColor="#FFF0D4"
-            visitorStrokes={
-              !isBackgroundRevealLayer && enteredViaDraw ? visitorStrokes : undefined
-            }
           />
 
           <p className="mt-5 text-xl sm:text-3xl font-normal tracking-[-0.02em] text-[#0B0B0B]">
             {SITE_COPY.slogan}
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-6">
+          <div className="mt-9 flex flex-wrap items-center gap-6 justify-center">
             <button
               type="button"
               tabIndex={isBackgroundRevealLayer ? -1 : undefined}
-              onClick={onScrollToProjects}
+              onClick={onScrollToDifference}
               className="whitespace-nowrap shrink-0 text-sm sm:text-base font-normal text-[#0B0B0B] hover:opacity-70 transition-opacity py-2.5 min-h-[44px] inline-flex items-center"
             >
               {SITE_COPY.hero.secondaryCta} ↓
@@ -468,7 +428,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   const renderFacadeLayer = (isSplitTwin: boolean) => (
     <div
-      className="relative min-h-[100dvh] w-full flex flex-col justify-between bg-[#0B0B0B]"
+      className={`relative min-h-[100dvh] w-full flex flex-col justify-between bg-[#0B0B0B] ${
+        readyToDraw && !splittingOpen ? 'mf-marker-cursor' : ''
+      }`}
       aria-hidden={isSplitTwin ? true : undefined}
     >
       {/* Fondo arquitectónico gris real 01-fachada.png */}
@@ -483,62 +445,68 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-[#0B0B0B]/60" />
       </div>
 
-      {/* Espaciador superior para cabecera fija */}
-      <div aria-hidden="true" className="h-24" />
+      {/* Rendija real sobre toda la fachada que deja ver el rojo #FF1A17 debajo de la tinta */}
+      {readyToDraw && slitSvgPath && (
+        <svg
+          aria-hidden="true"
+          viewBox={`0 0 ${viewportSize.w} ${viewportSize.h}`}
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 w-full h-full z-20 overflow-visible"
+        >
+          <path
+            d={slitSvgPath}
+            fill="none"
+            stroke="#0B0B0B"
+            strokeWidth={18 + slitProgress * 10}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity="0.9"
+          />
+          <path
+            d={slitSvgPath}
+            fill="none"
+            stroke="#FF1A17"
+            strokeWidth={9 + slitProgress * 9}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+
+      {/* Tinta congelada durante la apertura en dos mitades */}
+      {splittingOpen && inkSnapshotUrl && (
+        <img
+          src={inkSnapshotUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-25 w-full h-full"
+        />
+      )}
+
+      <div aria-hidden="true" className="h-16 sm:h-24" />
 
       {/* Zona central sobre la fachada */}
       <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-        {/* Columna izquierda: Titular + zona de dibujo Pointer Events */}
+        {/* Columna izquierda: Contexto + Titular + CTA / Ráyalo */}
         <div className="lg:col-span-7 relative">
+          {!readyToDraw && (
+            <p className="text-xs sm:text-sm font-normal text-[#A8A29E] mb-3 max-w-md">
+              {SITE_COPY.intro.eyebrow}
+            </p>
+          )}
+
           {readyToDraw && (
-            <div className="pointer-events-none absolute -top-24 left-20 sm:left-36 z-20">
+            <div className="pointer-events-none absolute -top-20 left-8 sm:-top-24 sm:left-36 z-20">
               <CorbataCharacter
                 pose={stampingNow ? 'stamping' : 'peeking'}
-                className="w-32 sm:w-40 h-auto"
+                className="w-28 sm:w-40 h-auto"
               />
             </div>
           )}
 
-          {/* Zona estrictamente acotada al titular para dibujo sin bloquear scroll fuera */}
-          <div
-            ref={!isSplitTwin ? drawingZoneRef : undefined}
-            className={`relative inline-block max-w-full py-2 pr-4 ${
-              readyToDraw && !splittingOpen ? 'mf-marker-cursor' : ''
-            }`}
-          >
-            {/* Rendija real bajo la tinta que deja ver el rojo #FF1A17 antes de partir la fachada */}
-            {readyToDraw && slitSvgPath && (
-              <svg
-                aria-hidden="true"
-                viewBox={`0 0 ${zoneSize.w} ${zoneSize.h}`}
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute -inset-x-4 -inset-y-6 w-[calc(100%+2rem)] h-[calc(100%+3rem)] z-10 overflow-visible"
-              >
-                {/* Borde oscuro desgarrado alrededor de la rendija */}
-                <path
-                  d={slitSvgPath}
-                  fill="none"
-                  stroke="#0B0B0B"
-                  strokeWidth={18 + slitProgress * 10}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  opacity="0.9"
-                />
-                {/* Brillo rojo #FF1A17 asomando desde debajo de la fachada */}
-                <path
-                  d={slitSvgPath}
-                  fill="none"
-                  stroke="#FF1A17"
-                  strokeWidth={9 + slitProgress * 9}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-
-            {/* Único H1 semántico cuando !isSplitTwin; en el gemelo inferior usa <p aria-hidden="true"> */}
+          <div className="relative inline-block max-w-full py-2 pr-4">
             {!isSplitTwin ? (
-              <h1 className="relative z-15 text-[clamp(2.85rem,7.2vw,5.4rem)] font-normal tracking-[-0.035em] leading-[1.03] text-[#F6F2EA] select-none pointer-events-none">
+              <h1 className="relative text-[clamp(2.2rem,6.6vw,5.25rem)] font-normal tracking-[-0.035em] leading-[1.02] text-[#F6F2EA] select-none pointer-events-none">
                 {SITE_COPY.intro.headlineTop}
                 <br />
                 <span ref={headlineLineRef} className="inline-block whitespace-nowrap">
@@ -561,7 +529,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             ) : (
               <p
                 aria-hidden="true"
-                className="relative z-15 text-[clamp(2.85rem,7.2vw,5.4rem)] font-normal tracking-[-0.035em] leading-[1.03] text-[#F6F2EA] select-none pointer-events-none"
+                className="relative text-[clamp(2.2rem,6.6vw,5.25rem)] font-normal tracking-[-0.035em] leading-[1.02] text-[#F6F2EA] select-none pointer-events-none"
               >
                 {SITE_COPY.intro.headlineTop}
                 <br />
@@ -573,84 +541,63 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </span>
               </p>
             )}
-
-            {/* Tinta interactiva o instantánea durante la apertura en dos mitades */}
-            {readyToDraw && !splittingOpen && !isSplitTwin && (
-              <canvas
-                ref={canvasRef}
-                data-testid="intro-draw-canvas"
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={finishPointerStroke}
-                onPointerCancel={finishPointerStroke}
-                aria-label="Zona de dibujo: arrastra con el dedo o cursor sobre el titular para rayar"
-                className="absolute -inset-x-4 -inset-y-6 z-20 w-[calc(100%+2rem)] h-[calc(100%+3rem)] touch-none"
-              />
-            )}
-
-            {splittingOpen && inkSnapshotUrl && (
-              <img
-                src={inkSnapshotUrl}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-x-4 -inset-y-6 z-20 w-[calc(100%+2rem)] h-[calc(100%+3rem)]"
-              />
-            )}
           </div>
 
-          {/* Acciones bajo el titular */}
-          <div className="mt-7 flex flex-wrap items-center gap-6 relative z-30">
+          <div className="mt-8 flex flex-wrap items-center gap-6 relative z-30">
             {!readyToDraw ? (
               <div className="flex flex-col items-start gap-3">
                 <button
                   type="button"
                   tabIndex={isSplitTwin ? -1 : undefined}
                   onClick={handleMonthlyPlanClick}
-                  className="inline-flex items-center gap-2 text-base sm:text-lg font-normal text-[#F6F2EA] hover:text-[#FF1A17] transition-colors py-2 min-h-[44px] whitespace-nowrap"
+                  className="inline-flex items-center gap-3 bg-[#FF1A17] hover:bg-[#df1613] text-[#F6F2EA] text-lg sm:text-xl font-normal tracking-[-0.015em] px-8 py-4 min-h-[56px] transition-colors whitespace-nowrap"
                 >
                   <span>{SITE_COPY.intro.primaryAction} →</span>
                 </button>
 
-                <button
-                  type="button"
-                  tabIndex={isSplitTwin ? -1 : undefined}
-                  onClick={handleSkipIntro}
-                  className="inline-flex items-center text-xs sm:text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-1.5 min-h-[44px]"
-                >
-                  {SITE_COPY.intro.skipAction}
-                </button>
+                <p className="text-xs sm:text-sm font-normal text-[#A8A29E] max-w-sm">
+                  {SITE_COPY.intro.primaryHint}
+                </p>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-8">
-                <RayaloGraffiti className="w-44 sm:w-56 md:w-64 h-auto pointer-events-none" />
-
-                <button
-                  type="button"
-                  tabIndex={isSplitTwin ? -1 : undefined}
-                  onClick={handleSkipIntro}
-                  className="inline-flex items-center gap-1.5 text-sm font-normal text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 px-1 min-h-[44px]"
-                >
-                  {SITE_COPY.intro.shortSkip}
-                </button>
+              <div className="flex flex-col items-start gap-2.5 pointer-events-none select-none">
+                <RayaloGraffiti className="w-56 sm:w-68 md:w-72 h-auto" />
+                <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
+                  {SITE_COPY.intro.drawCue}
+                </p>
               </div>
             )}
           </div>
         </div>
 
         {/* Columna derecha: Tachón rojo apoyado en la cornisa solo tras el primer clic */}
-        <div className="lg:col-span-5 relative flex items-end justify-end min-h-[210px] sm:min-h-[260px] pointer-events-none">
+        <div className="lg:col-span-5 relative flex items-end justify-end min-h-[150px] sm:min-h-[260px] pointer-events-none">
           {readyToDraw && (
-            <div className="relative w-full max-w-[340px] flex flex-col items-end">
+            <div className="relative w-full max-w-[260px] sm:max-w-[340px] flex flex-col items-end">
               <TachonCharacter
                 pose={tachonSmiling ? 'smiling' : 'offering'}
                 lookOffset={lookOffset}
-                className="w-56 sm:w-64 h-auto relative z-10 -mb-2"
+                className="w-44 sm:w-64 h-auto relative z-10 -mb-2"
               />
               <div aria-hidden="true" className="w-full h-px bg-white/25" />
             </div>
           )}
         </div>
       </div>
+
+      {/* Lienzo interactivo sobre TODA la pantalla al pulsar «Ver planes mensuales» */}
+      {readyToDraw && !splittingOpen && !isSplitTwin && (
+        <canvas
+          ref={canvasRef}
+          data-testid="intro-draw-canvas"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishPointerStroke}
+          onPointerCancel={finishPointerStroke}
+          aria-label="Zona de dibujo: raya en cualquier parte de la pantalla para entrar"
+          className="absolute inset-0 z-30 w-full h-full touch-none mf-marker-cursor"
+        />
+      )}
 
       <div aria-hidden="true" className="h-10" />
     </div>
@@ -669,7 +616,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       {!entered && (
         <button
           type="button"
-          onClick={handleSkipIntro}
+          onClick={onRevealStudio}
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:right-4 focus:z-50 focus:bg-[#FF1A17] focus:text-[#0B0B0B] focus:px-4 focus:py-2.5 focus:text-sm"
         >
           Saltar intro

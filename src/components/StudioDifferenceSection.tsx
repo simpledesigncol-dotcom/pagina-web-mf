@@ -4,9 +4,8 @@ import { CaseSlug, STUDIO_DIFFERENCE } from '../data/content';
 import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
 
 interface StudioDifferenceSectionProps {
-  soundMuted: boolean;
   onOpenProjectFromDifference: (slug: CaseSlug) => void;
-  onScrollToWork: () => void;
+  onScrollToInside: () => void;
 }
 
 /**
@@ -20,9 +19,8 @@ interface StudioDifferenceSectionProps {
  * - Con prefers-reduced-motion muestra enseguida ambos textos y el tachón final.
  */
 export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = ({
-  soundMuted,
   onOpenProjectFromDifference,
-  onScrollToWork,
+  onScrollToInside,
 }) => {
   const prefersReduced = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -68,14 +66,14 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
       });
 
       stampTimerRef.current = window.setTimeout(() => {
-        playStampThunk(soundMuted);
+        playStampThunk();
       }, 240);
 
       slashTimerRef.current = window.setTimeout(() => {
-        playMarkerSlash(soundMuted);
+        playMarkerSlash();
       }, 860);
     },
-    [activeIndex, clearAudioTimers, isRunning, prefersReduced, soundMuted]
+    [activeIndex, clearAudioTimers, isRunning, prefersReduced]
   );
 
   const panelStateClass = prefersReduced
@@ -88,17 +86,17 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
     <section
       id="que-hacemos"
       aria-labelledby="heading-que-hacemos"
-      className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] border-t border-white/10 py-16 md:py-24 scroll-mt-14"
+      className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] border-t border-white/10 py-14 md:py-20 overflow-hidden scroll-mt-16"
     >
       <div className="mx-auto max-w-[1360px] px-6 md:px-12">
         <h2
           id="heading-que-hacemos"
-          className="text-[clamp(2.5rem,5.4vw,4.6rem)] font-normal tracking-[-0.045em] leading-[1.02] text-[#F6F2EA] mb-8 md:mb-10"
+          className="text-[clamp(2.25rem,4.4vw,3.75rem)] font-normal tracking-[-0.035em] leading-[1.04] text-[#F6F2EA] mb-6 md:mb-8"
         >
           {STUDIO_DIFFERENCE.headline}
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(260px,0.85fr)_minmax(340px,1.3fr)] gap-6 md:gap-[6%] items-start">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(250px,0.82fr)_minmax(320px,1.28fr)] gap-6 md:gap-12 items-start">
           {/* Izquierda: 4 servicios (2x2 en móvil, columna limpia en escritorio) */}
           <div>
             <nav
@@ -119,9 +117,9 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
                     }}
                     onClick={() => triggerRow(idx, true)}
                     onFocus={() => triggerRow(idx, true)}
-                    className={`text-left border-t border-white/20 md:last:border-b transition-colors py-3.5 md:py-5 px-2.5 min-h-[52px] text-base sm:text-lg md:text-[clamp(1.06rem,1.9vw,1.5rem)] font-normal tracking-[-0.02em] ${
+                    className={`text-left border-t border-white/20 md:last:border-b transition-colors py-3 md:py-4 px-2.5 min-h-[48px] text-[0.95rem] sm:text-lg md:text-[clamp(1.06rem,1.8vw,1.4rem)] font-normal tracking-[-0.02em] ${
                       isSelected
-                        ? 'bg-[#181818] text-white shadow-[inset_3px_0_0_#FF1A17] pl-4'
+                        ? 'bg-[#181818] text-white shadow-[inset_3px_0_0_#FF1A17] pl-3.5'
                         : 'bg-transparent text-[#F6F2EA]/85 hover:bg-[#181818] hover:text-white'
                     }`}
                   >
@@ -131,23 +129,23 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
               })}
             </nav>
 
-            <p className="mt-4 text-sm text-[#A8A29E]">{STUDIO_DIFFERENCE.help}</p>
+            <p className="mt-3 text-xs sm:text-sm text-[#A8A29E]">{STUDIO_DIFFERENCE.help}</p>
           </div>
 
-          {/* Derecha: panel de detalle «Lo de siempre» -> gesto Nube + Tachón -> respuesta */}
+          {/* Derecha: «Lo de siempre» -> gesto Nube + Tachón -> «MALA FAMA» + explicación */}
           <article
             key={prefersReduced ? `reduced-${activeFront.id}` : `${activeFront.id}-${runSeq}`}
             aria-label={STUDIO_DIFFERENCE.panelTitle}
             className={`border-t border-white/20 pt-4 ${panelStateClass}`}
           >
-            <span className="block text-sm text-[#A8A29E]">
+            <span className="block text-xs sm:text-sm font-normal text-[#A8A29E]">
               {STUDIO_DIFFERENCE.label}
             </span>
 
-            <div className="relative pt-[62px] pb-[70px] sm:pt-[58px] sm:pb-[88px] mt-2 isolate">
+            <div className="relative pt-8 pb-6 sm:pt-9 sm:pb-8 pr-14 sm:pr-20 mt-1 isolate">
               {/* La Nube corporativa que entra y sella sobre «lo de siempre» */}
               <svg
-                className="mf-svc-cloud pointer-events-none absolute right-[4%] -top-1 w-[68px] sm:w-[85px] h-auto"
+                className="mf-svc-cloud pointer-events-none absolute right-[2%] -top-1 w-[60px] sm:w-[76px] h-auto"
                 viewBox="0 0 115 82"
                 aria-hidden="true"
               >
@@ -203,7 +201,7 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
                     triggerRow(activeIndex, true, true);
                   }
                 }}
-                className="relative inline-block cursor-pointer text-[clamp(1.35rem,3.2vw,2.75rem)] font-normal tracking-[-0.045em] leading-[1.15] text-[#F6F2EA] focus-visible:outline-2 focus-visible:outline-[#F6F2EA] focus-visible:outline-offset-[5px]"
+                className="relative inline-block max-w-full cursor-pointer text-[clamp(1.2rem,2.3vw,1.9rem)] font-normal tracking-[-0.03em] leading-[1.15] text-[#F6F2EA] focus-visible:outline-2 focus-visible:outline-[#F6F2EA] focus-visible:outline-offset-[5px]"
               >
                 <span className="relative">{activeFront.agencyHabit}</span>
 
@@ -222,7 +220,7 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
 
                 {/* El Tachón animando ojos, brazos/mano, marcador y sonrisa */}
                 <svg
-                  className="mf-svc-actor pointer-events-none absolute w-[62px] sm:w-[clamp(70px,8vw,108px)] h-auto z-[2]"
+                  className="mf-svc-actor pointer-events-none absolute w-[54px] sm:w-[clamp(66px,7vw,92px)] h-auto z-[2]"
                   viewBox="0 0 116 86"
                   aria-hidden="true"
                 >
@@ -285,20 +283,25 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
               </span>
             </div>
 
-            {/* Respuesta del servicio */}
-            <p
-              aria-live="polite"
-              className="mf-svc-response m-0 border-t border-white/20 pt-5 min-h-[84px] sm:min-h-[110px] text-[clamp(1.2rem,2.1vw,1.9rem)] leading-[1.22] tracking-[-0.025em] text-[#F6F2EA]"
-            >
-              {activeFront.malaFamaWay}
-            </p>
+            {/* Bloque MALA FAMA + lo que hacemos */}
+            <div className="mf-svc-response border-t border-white/15 pt-4 space-y-1.5">
+              <span className="block text-xs sm:text-sm font-normal text-[#FF1A17]">
+                {STUDIO_DIFFERENCE.ourWayLabel}
+              </span>
+              <p
+                aria-live="polite"
+                className="m-0 text-[clamp(1.06rem,1.7vw,1.38rem)] leading-[1.45] tracking-[-0.02em] text-[#F6F2EA] max-w-2xl"
+              >
+                {activeFront.malaFamaWay}
+              </p>
+            </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-6">
+            <div className="mt-4 pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-5">
                 <button
                   type="button"
                   onClick={() => triggerRow(activeIndex, true, true)}
-                  className="text-sm text-[#A8A29E] hover:text-[#F6F2EA] underline underline-offset-4 py-2 min-h-[44px]"
+                  className="text-xs sm:text-sm text-[#A8A29E] hover:text-[#F6F2EA] underline underline-offset-4 py-2 min-h-[44px]"
                 >
                   {STUDIO_DIFFERENCE.repeatLabel}
                 </button>
@@ -306,7 +309,7 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
                 <button
                   type="button"
                   onClick={() => onOpenProjectFromDifference(activeFront.caseSlug)}
-                  className="text-sm text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
+                  className="text-xs sm:text-sm text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
                 >
                   Ver en campañas →
                 </button>
@@ -314,10 +317,10 @@ export const StudioDifferenceSection: React.FC<StudioDifferenceSectionProps> = (
 
               <button
                 type="button"
-                onClick={onScrollToWork}
+                onClick={onScrollToInside}
                 className="text-xs sm:text-sm text-[#A8A29E] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px]"
               >
-                Nuestras campañas ↓
+                {STUDIO_DIFFERENCE.nextLabel} ↓
               </button>
             </div>
           </article>

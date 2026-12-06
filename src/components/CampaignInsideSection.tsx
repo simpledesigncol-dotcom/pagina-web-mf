@@ -51,7 +51,7 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
 
             <h2
               id="heading-campana"
-              className="text-[clamp(2.25rem,4.6vw,3.8rem)] font-normal tracking-[-0.035em] leading-[1.03] text-[#F6F2EA]"
+              className="text-[clamp(2.25rem,4.4vw,3.75rem)] font-normal tracking-[-0.035em] leading-[1.04] text-[#F6F2EA]"
             >
               {CAMPAIGN_INSIDE.brief}
             </h2>
@@ -93,7 +93,7 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
               <p className="text-xs font-normal text-[#FF1A17] mb-1.5">
                 {CAMPAIGN_INSIDE.ideaLabel}
               </p>
-              <p className="text-sm font-normal text-[#F6F2EA]/90 leading-relaxed">
+              <p className="text-[0.9375rem] sm:text-base font-normal text-[#F6F2EA]/90 leading-[1.6]">
                 {CAMPAIGN_INSIDE.ideaText}
               </p>
             </button>
@@ -112,7 +112,7 @@ export const CampaignInsideSection: React.FC<CampaignInsideSectionProps> = ({
               <p className="text-xs font-normal text-[#FF1A17] mb-1.5">
                 {CAMPAIGN_INSIDE.executionLabel}
               </p>
-              <p className="text-sm font-normal text-[#F6F2EA]/90 leading-relaxed">
+              <p className="text-[0.9375rem] sm:text-base font-normal text-[#F6F2EA]/90 leading-[1.6]">
                 {CAMPAIGN_INSIDE.executionText}
               </p>
             </button>

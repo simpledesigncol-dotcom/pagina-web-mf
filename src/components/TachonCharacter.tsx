@@ -7,6 +7,7 @@ interface TachonCharacterProps {
   pose?: TachonPose;
   className?: string;
   lookOffset?: { x: number; y: number };
+  active?: boolean;
   alt?: string;
 }
 
@@ -19,7 +20,7 @@ function clamp(v: number, min: number, max: number): number {
  * Fidelidad al boceto 04-tachon.webp en capas coordinadas animables:
  * - Cuerpo pincelada roja (#FF1A17) con cola seca a la izquierda
  * - Ojos blanco cálido (#F6F2EA), párpados con parpadeo orgánico y pupilas dirigibles
- * - Boca asimétrica (cambia a sonrisa amplia al completar el trazo)
+ * - Boca asimétrica (cambia a sonrisa amplia al completar el trazo o elegir motivo)
  * - Piernas y tenis clásicos blanco/negro apoyados sobre la superficie
  * - Brazos y manos en agarre del marcador negro gigante con punta biselada roja
  */
@@ -27,6 +28,7 @@ export const TachonCharacter: React.FC<TachonCharacterProps> = ({
   pose = 'offering',
   className = 'w-64 h-auto',
   lookOffset = { x: 0, y: 0 },
+  active = false,
   alt = 'El Tachón sosteniendo su marcador rojo',
 }) => {
   const prefersReduced = useReducedMotion();
@@ -53,7 +55,7 @@ export const TachonCharacter: React.FC<TachonCharacterProps> = ({
   const py = clamp(lookOffset.y, -1, 1) * 3.5;
 
   if (pose === 'circling') {
-    // Vista de Contacto (02-escenas abajo derecha): cuerpo rojo asomado apuntando al óvalo y zapatillas mínimas
+    // Vista de Contacto: cuerpo rojo asomado apuntando al motivo con pupilas y marcador reactivos
     return (
       <motion.svg
         viewBox="0 0 240 165"
@@ -67,7 +69,18 @@ export const TachonCharacter: React.FC<TachonCharacterProps> = ({
         transition={{ duration: 0.3 }}
       >
         {/* Silueta pincelada roja inclinada hacia la izquierda */}
-        <g transform="rotate(-8 155 72)">
+        <motion.g
+          transform="rotate(-8 155 72)"
+          animate={
+            prefersReduced
+              ? undefined
+              : active
+                ? { y: -3, rotate: -10 }
+                : { y: 0, rotate: -8 }
+          }
+          transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+          style={{ originX: '155px', originY: '72px' }}
+        >
           <path
             d="M84 48L228 32L224 98L86 108C74 109 68 95 72 80L84 48Z"
             fill="#FF1A17"
@@ -78,27 +91,58 @@ export const TachonCharacter: React.FC<TachonCharacterProps> = ({
             strokeWidth="3.5"
             strokeLinecap="round"
           />
-          {/* Ojos blancos mirando al óvalo izquierdo */}
+          {/* Ojos blancos mirando al motivo izquierdo */}
           <path d="M114 57C115 73 132 78 145 73C151 70 153 62 152 55L114 57Z" fill="#F6F2EA" />
-          <circle cx={126 + px * 0.4} cy={63 + py * 0.4} r="6.2" fill="#0B0B0B" />
+          <motion.circle
+            animate={{ cx: 126 + px * 0.85, cy: 63 + py * 0.85 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 22 }}
+            r="6.2"
+            fill="#0B0B0B"
+          />
           <path d="M155 55C156 71 173 76 186 71C192 68 194 60 193 53L155 55Z" fill="#F6F2EA" />
-          <circle cx={167 + px * 0.4} cy={61 + py * 0.4} r="6.2" fill="#0B0B0B" />
+          <motion.circle
+            animate={{ cx: 167 + px * 0.85, cy: 61 + py * 0.85 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 22 }}
+            r="6.2"
+            fill="#0B0B0B"
+          />
           <path d="M108 56L196 50" stroke="#0B0B0B" strokeWidth="4" strokeLinecap="round" />
-          <path d="M138 86C150 93 166 91 176 83" stroke="#0B0B0B" strokeWidth="3.4" strokeLinecap="round" />
-        </g>
+          {active ? (
+            <path
+              d="M135 84C149 97 169 94 180 81C168 86 150 87 135 84Z"
+              fill="#0B0B0B"
+              stroke="#0B0B0B"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+          ) : (
+            <path d="M138 86C150 93 166 91 176 83" stroke="#0B0B0B" strokeWidth="3.4" strokeLinecap="round" />
+          )}
+        </motion.g>
 
-        {/* Marcador negro apuntando a la izquierda al óvalo rojo */}
+        {/* Marcador negro apuntando hacia el óvalo rojo */}
         <motion.g
           transform="rotate(42 64 88)"
-          animate={prefersReduced ? undefined : { x: [0, -4, 0] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+          animate={
+            prefersReduced
+              ? undefined
+              : active
+                ? { x: -9, y: py * 0.7, rotate: 36 }
+                : { x: [0, -4, 0], rotate: 42 }
+          }
+          transition={
+            active
+              ? { type: 'spring', stiffness: 280, damping: 18 }
+              : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+          }
+          style={{ originX: '64px', originY: '88px' }}
         >
           <rect x="46" y="42" width="24" height="72" rx="6" fill="#181818" stroke="#F6F2EA" strokeWidth="1.5" />
           <line x1="46" y1="100" x2="70" y2="100" stroke="#F6F2EA" strokeWidth="1.5" />
           <polygon points="50,114 66,114 62,128 54,128" fill="#FF1A17" />
         </motion.g>
 
-        {/* Zapatillas blancas mínimas sobre línea inferior como en 02-escenas */}
+        {/* Zapatillas blancas mínimas sobre línea inferior */}
         <path d="M108 156C112 141 138 141 142 156H108Z" stroke="#F6F2EA" strokeWidth="2.2" fill="#0B0B0B" />
         <path d="M114 152H136" stroke="#F6F2EA" strokeWidth="2" />
         <path d="M170 156C174 141 200 141 204 156H170Z" stroke="#F6F2EA" strokeWidth="2.2" fill="#0B0B0B" />

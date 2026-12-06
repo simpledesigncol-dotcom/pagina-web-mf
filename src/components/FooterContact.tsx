@@ -1,37 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { Instagram } from 'lucide-react';
 import {
   CONTACT_CHANNEL_CONFIG,
   CONTACT_INTENTS,
   SITE_COPY,
+  SOCIAL_LINKS,
+  isValidEmail,
+  isValidPhone,
 } from '../data/content';
 import { playMarkerSlash, playStampThunk } from '../utils/soundEngine';
 import { MalaFamaLogo } from './BrandMarks';
 import { TachonCharacter } from './TachonCharacter';
 
 interface FooterContactProps {
-  soundMuted: boolean;
   sourceProject?: string | null;
   onClearSourceProject?: () => void;
   openTrigger?: number;
 }
 
-function isValidEmail(raw: string): boolean {
-  const value = raw.trim();
-  if (value.length < 5 || value.length > 254) return false;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
 /**
  * <FooterContact /> — «¿QUÉ ESTÁS PREPARANDO?» + «Escribir a MALA FAMA»
  * - 4 opciones: Un lanzamiento, Una campaña en calle, Un rodaje y «Tengo otra cosa en mente».
- * - Elegir «Tengo otra cosa en mente» abre el formulario existente, envía el motivo «Otro»
- *   y muestra la ayuda «Empieza por lo que quieres que pase.».
- * - Mantiene únicamente mensaje y correo como campos visibles, conserva el borrador al
- *   cambiar de motivo y en móvil ubica el formulario justo debajo del selector.
+ * - Al pasar el cursor o enfocar cualquier opción, el trazo rojo (#FF1A17) y el Tachón
+ *   reaccionan al instante mirando y apuntando al motivo.
+ * - Envía a `malafamacol@gmail.com` vía `/api/contact` e incluye acceso directo a Instagram.
  */
 export const FooterContact: React.FC<FooterContactProps> = ({
-  soundMuted,
   sourceProject = null,
   onClearSourceProject,
   openTrigger = 0,
@@ -39,11 +34,16 @@ export const FooterContact: React.FC<FooterContactProps> = ({
   const prefersReduced = useReducedMotion();
 
   const [selectedIntent, setSelectedIntent] = useState<string | null>(null);
+  const [hoveredIntent, setHoveredIntent] = useState<string | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
   const [composerOpen, setComposerOpen] = useState(
     openTrigger > 0 || Boolean(sourceProject)
   );
-  const [message, setMessage] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [contact, setContact] = useState('');
+  const [message, setMessage] = useState('');
 
   const [validationError, setValidationError] = useState('');
   const [submitState, setSubmitState] = useState<
@@ -53,16 +53,28 @@ export const FooterContact: React.FC<FooterContactProps> = ({
   const [referenceId, setReferenceId] = useState<string | null>(null);
 
   const formContainerRef = useRef<HTMLDivElement>(null);
-  const messageInputRef = useRef<HTMLTextAreaElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   const activeOption =
     CONTACT_INTENTS.find((opt) => opt.value === selectedIntent) ?? null;
+
+  const selectedIndex = CONTACT_INTENTS.findIndex(
+    (opt) => opt.value === selectedIntent
+  );
+  const visualFocusIndex =
+    hoveredIndex !== null ? hoveredIndex : selectedIndex >= 0 ? selectedIndex : null;
+  const hasCharacterReaction = visualFocusIndex !== null || submitState === 'sent';
+
+  const tachonLookOffset = {
+    x: -0.85,
+    y: visualFocusIndex !== null ? -0.65 + visualFocusIndex * 0.42 : -0.15,
+  };
 
   useEffect(() => {
     if (openTrigger > 0 || sourceProject) {
       setComposerOpen(true);
       const t = window.setTimeout(() => {
-        messageInputRef.current?.focus({ preventScroll: true });
+        nameInputRef.current?.focus({ preventScroll: true });
       }, 240);
       return () => window.clearTimeout(t);
     }
@@ -76,13 +88,13 @@ export const FooterContact: React.FC<FooterContactProps> = ({
           block: 'nearest',
         });
       }
-      messageInputRef.current?.focus({ preventScroll: true });
+      nameInputRef.current?.focus({ preventScroll: true });
     }, 60);
   };
 
   const handleSelectOption = (optionValue: string) => {
     if (submitState === 'sent') return;
-    playMarkerSlash(soundMuted);
+    playMarkerSlash();
     setSelectedIntent(optionValue);
     setValidationError('');
     const wasClosed = !composerOpen;
@@ -106,16 +118,28 @@ export const FooterContact: React.FC<FooterContactProps> = ({
     setValidationError('');
     setServerError('');
 
-    const cleanMessage = message.trim();
-    if (cleanMessage.length < 4) {
-      setValidationError(
-        'Cuéntanos en pocas líneas qué tienes en mente antes de enviar.'
-      );
+    const cleanName = name.trim();
+    if (cleanName.length < 2) {
+      setValidationError('Cuéntanos tu nombre o el de tu empresa.');
+      return;
+    }
+
+    const cleanPhone = phone.trim();
+    if (!isValidPhone(cleanPhone)) {
+      setValidationError('Ingresa un número de teléfono válido para contactarte.');
       return;
     }
 
     if (!isValidEmail(contact)) {
       setValidationError('Ingresa un correo válido para responderte.');
+      return;
+    }
+
+    const cleanMessage = message.trim();
+    if (cleanMessage.length < 4) {
+      setValidationError(
+        'Cuéntanos en pocas líneas qué tienes en mente antes de enviar.'
+      );
       return;
     }
 
@@ -128,8 +152,10 @@ export const FooterContact: React.FC<FooterContactProps> = ({
         body: JSON.stringify({
           intent: selectedIntent || 'Consulta general',
           sourceProject: sourceProject || undefined,
-          message: cleanMessage,
+          name: cleanName,
+          phone: cleanPhone,
           contact: contact.trim(),
+          message: cleanMessage,
         }),
       });
 
@@ -143,7 +169,7 @@ export const FooterContact: React.FC<FooterContactProps> = ({
 
       setReferenceId(typeof payload.actaId === 'string' ? payload.actaId : null);
       setSubmitState('sent');
-      playStampThunk(soundMuted);
+      playStampThunk();
     } catch (err) {
       setSubmitState('error');
       setServerError(
@@ -162,11 +188,11 @@ export const FooterContact: React.FC<FooterContactProps> = ({
         className="relative w-full bg-[#0B0B0B] text-[#F6F2EA] py-16 lg:py-24 border-t border-white/10 overflow-hidden scroll-mt-14"
       >
         <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Columna izquierda: título + 4 opciones con óvalo rojo + acceso directo */}
-          <div className="lg:col-span-6 space-y-8">
+          {/* Columna izquierda: título + 4 opciones con trazo al pasar cursor + Tachón reactivo */}
+          <div className="lg:col-span-6 space-y-7">
             <h2
               id="heading-contacto"
-              className="text-[clamp(2.5rem,5.2vw,4.3rem)] font-normal tracking-[-0.035em] leading-[1.03] text-[#F6F2EA]"
+              className="text-[clamp(2.25rem,4.4vw,3.75rem)] font-normal tracking-[-0.035em] leading-[1.04] text-[#F6F2EA]"
             >
               ¿Qué estás
               <br />
@@ -178,38 +204,61 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                 <div
                   role="radiogroup"
                   aria-label="Motivo de contacto"
-                  className="flex flex-col items-start gap-2.5 sm:gap-3.5"
+                  className="flex flex-col items-start gap-2 sm:gap-3 pl-2 sm:pl-0"
                 >
-                  {CONTACT_INTENTS.map((option) => {
+                  {CONTACT_INTENTS.map((option, idx) => {
                     const isSelected = selectedIntent === option.value;
+                    const isHovered = hoveredIntent === option.value;
+                    const showMark = isSelected || isHovered;
                     return (
                       <button
                         key={option.value}
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
+                        onPointerEnter={(e) => {
+                          if (e.pointerType === 'mouse') {
+                            setHoveredIntent(option.value);
+                            setHoveredIndex(idx);
+                          }
+                        }}
+                        onPointerLeave={() => {
+                          setHoveredIntent(null);
+                          setHoveredIndex(null);
+                        }}
+                        onFocus={() => {
+                          setHoveredIntent(option.value);
+                          setHoveredIndex(idx);
+                        }}
+                        onBlur={() => {
+                          setHoveredIntent(null);
+                          setHoveredIndex(null);
+                        }}
                         onClick={() => handleSelectOption(option.value)}
-                        className="relative inline-flex items-center text-left text-2xl sm:text-[2rem] font-normal tracking-[-0.025em] leading-snug px-3 py-2 text-[#F6F2EA] hover:text-[#F6F2EA] transition-colors min-h-[48px]"
+                        className={`relative inline-flex items-center text-left text-[clamp(1.2rem,2.3vw,1.8rem)] font-normal tracking-[-0.025em] leading-snug px-3 py-2 transition-colors min-h-[48px] ${
+                          showMark ? 'text-white' : 'text-[#F6F2EA]/85 hover:text-white'
+                        }`}
                       >
                         <span className="relative z-10">{option.label}</span>
 
-                        {isSelected && (
+                        {showMark && (
                           <svg
                             viewBox="0 0 360 88"
                             fill="none"
                             aria-hidden="true"
                             preserveAspectRatio="none"
-                            className="pointer-events-none absolute -inset-x-5 -inset-y-2 w-[calc(100%+2.5rem)] h-[calc(100%+1rem)]"
+                            className="pointer-events-none absolute -inset-x-3 sm:-inset-x-5 -inset-y-2 w-[calc(100%+1.5rem)] sm:w-[calc(100%+2.5rem)] h-[calc(100%+1rem)]"
                           >
                             <motion.path
                               d="M178 8C268 6 348 22 350 44C352 67 272 80 182 81C90 82 11 66 10 44C9 21 88 9 194 7"
                               stroke="#FF1A17"
+                              strokeOpacity={isSelected ? 1 : 0.88}
                               strokeWidth="4.2"
                               strokeLinecap="round"
                               initial={prefersReduced ? false : { pathLength: 0 }}
                               animate={{ pathLength: 1 }}
                               transition={{
-                                duration: prefersReduced ? 0.05 : 0.36,
+                                duration: prefersReduced ? 0.05 : isSelected ? 0.32 : 0.22,
                                 ease: 'easeOut',
                               }}
                             />
@@ -220,17 +269,28 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   })}
                 </div>
 
-                {!composerOpen && (
-                  <div className="pt-1">
+                <div className="flex items-end justify-between gap-4 pt-1">
+                  {!composerOpen ? (
                     <button
                       type="button"
                       onClick={handleOpenStudioDirect}
-                      className="inline-flex items-center gap-2 text-base sm:text-lg font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px] whitespace-nowrap"
+                      className="lg:hidden inline-flex items-center gap-2 text-base font-normal text-[#FF1A17] hover:text-[#F6F2EA] transition-colors py-2 min-h-[44px] whitespace-nowrap"
                     >
                       <span>{CONTACT_CHANNEL_CONFIG.openStudioCta} →</span>
                     </button>
-                  </div>
-                )}
+                  ) : (
+                    <p className="text-xs sm:text-sm font-normal text-[#A8A29E] max-w-xs">
+                      Pasa por una opción o cambia de motivo sin perder lo que ya escribiste.
+                    </p>
+                  )}
+
+                  <TachonCharacter
+                    pose="circling"
+                    active={hasCharacterReaction}
+                    lookOffset={tachonLookOffset}
+                    className="w-28 sm:w-44 h-auto shrink-0 ml-auto"
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -243,10 +303,12 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   Mensaje recibido por MALA FAMA. Ya hay algo de qué hablar.
                 </p>
 
-                <p className="text-sm font-normal text-[#A8A29E]">
-                  {selectedIntent ? `Motivo: ${selectedIntent} · ` : ''}
+                <p className="text-sm font-normal text-[#A8A29E] leading-relaxed">
+                  {name ? `${name} · ` : ''}
+                  {selectedIntent ? `${selectedIntent} · ` : ''}
                   {sourceProject ? `Referencia: ${sourceProject} · ` : ''}
-                  Respuesta a {contact}
+                  {phone ? `${phone} · ` : ''}
+                  {contact}
                   {referenceId ? ` · Registro ${referenceId}` : ''}
                 </p>
 
@@ -254,10 +316,14 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   type="button"
                   onClick={() => {
                     setSubmitState('idle');
-                    setMessage('');
+                    setName('');
+                    setPhone('');
                     setContact('');
+                    setMessage('');
                     setComposerOpen(false);
                     setSelectedIntent(null);
+                    setHoveredIntent(null);
+                    setHoveredIndex(null);
                     setReferenceId(null);
                     onClearSourceProject?.();
                   }}
@@ -271,12 +337,12 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                 onSubmit={handleSubmit}
                 noValidate
                 aria-labelledby="form-heading-mala-fama"
-                className="space-y-6 max-w-xl border-t lg:border-t-0 lg:border-l border-white/15 pt-8 lg:pt-2 lg:pl-10"
+                className="space-y-5 max-w-xl border-t lg:border-t-0 lg:border-l border-white/15 pt-8 lg:pt-2 lg:pl-10"
               >
                 <div className="space-y-2">
                   <h3
                     id="form-heading-mala-fama"
-                    className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#F6F2EA]"
+                    className="text-[clamp(1.6rem,2.6vw,2.25rem)] font-normal tracking-[-0.025em] leading-[1.12] text-[#F6F2EA]"
                   >
                     {CONTACT_CHANNEL_CONFIG.formTitle}
                   </h3>
@@ -306,23 +372,45 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   )}
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="contact-message"
-                    className="block text-xs sm:text-sm font-normal text-[#A8A29E] mb-1.5"
-                  >
-                    {CONTACT_CHANNEL_CONFIG.messageLabel}
-                  </label>
-                  <textarea
-                    ref={messageInputRef}
-                    id="contact-message"
-                    name="message"
-                    rows={3}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Cuéntanos en pocas líneas qué quieres hacer"
-                    className="w-full bg-transparent border-b border-white/30 focus:border-[#FF1A17] py-2.5 text-base font-normal text-[#F6F2EA] placeholder:text-[#A8A29E]/65 focus:outline-none transition-colors resize-y"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label
+                      htmlFor="contact-name"
+                      className="block text-xs sm:text-sm font-normal text-[#A8A29E] mb-1.5"
+                    >
+                      {CONTACT_CHANNEL_CONFIG.nameLabel}
+                    </label>
+                    <input
+                      ref={nameInputRef}
+                      id="contact-name"
+                      name="name"
+                      type="text"
+                      autoComplete="organization"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Tu nombre o marca"
+                      className="w-full bg-transparent border-b border-white/30 focus:border-[#FF1A17] py-2.5 text-base font-normal text-[#F6F2EA] placeholder:text-[#A8A29E]/65 focus:outline-none transition-colors"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="contact-phone"
+                      className="block text-xs sm:text-sm font-normal text-[#A8A29E] mb-1.5"
+                    >
+                      {CONTACT_CHANNEL_CONFIG.phoneLabel}
+                    </label>
+                    <input
+                      id="contact-phone"
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+57 300 000 0000"
+                      className="w-full bg-transparent border-b border-white/30 focus:border-[#FF1A17] py-2.5 text-base font-normal text-[#F6F2EA] placeholder:text-[#A8A29E]/65 focus:outline-none transition-colors"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -344,6 +432,24 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   />
                 </div>
 
+                <div>
+                  <label
+                    htmlFor="contact-message"
+                    className="block text-xs sm:text-sm font-normal text-[#A8A29E] mb-1.5"
+                  >
+                    {CONTACT_CHANNEL_CONFIG.messageLabel}
+                  </label>
+                  <textarea
+                    id="contact-message"
+                    name="message"
+                    rows={3}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="Cuéntanos en pocas líneas qué quieres hacer"
+                    className="w-full bg-transparent border-b border-white/30 focus:border-[#FF1A17] py-2.5 text-base font-normal text-[#F6F2EA] placeholder:text-[#A8A29E]/65 focus:outline-none transition-colors resize-y"
+                  />
+                </div>
+
                 {validationError && (
                   <p role="alert" className="text-sm font-normal text-[#FF1A17]">
                     {validationError}
@@ -356,7 +462,7 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                   </p>
                 )}
 
-                <div className="pt-1">
+                <div className="pt-1 flex flex-wrap items-center gap-4">
                   <button
                     type="submit"
                     disabled={submitState === 'submitting'}
@@ -369,8 +475,17 @@ export const FooterContact: React.FC<FooterContactProps> = ({
                 </div>
               </form>
             ) : (
-              <div className="hidden lg:flex items-end justify-end pt-6">
-                <TachonCharacter pose="circling" className="w-56 h-auto" />
+              <div className="hidden lg:flex flex-col items-start justify-end lg:border-l border-white/15 lg:pl-10 pt-2 min-h-[220px] space-y-4">
+                <p className="text-sm text-[#A8A29E] max-w-sm leading-relaxed">
+                  Elige un motivo a la izquierda o abre el formulario directo para dejarnos tu nombre, teléfono y lo que estás armando.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleOpenStudioDirect}
+                  className="bg-[#FF1A17] hover:bg-[#df1613] text-[#F6F2EA] text-sm sm:text-base font-normal px-6 py-3 transition-colors min-h-[44px] inline-flex items-center whitespace-nowrap"
+                >
+                  {CONTACT_CHANNEL_CONFIG.openStudioCta} →
+                </button>
               </div>
             )}
           </div>
@@ -378,15 +493,28 @@ export const FooterContact: React.FC<FooterContactProps> = ({
       </section>
 
       <footer className="w-full bg-[#0B0B0B] text-[#F6F2EA] border-t border-white/10 py-9">
-        <div className="mx-auto max-w-[1360px] px-6 md:px-12 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="mx-auto max-w-[1360px] px-6 md:px-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex flex-wrap items-center gap-5">
             <MalaFamaLogo className="w-16 h-auto shrink-0" />
-            <span className="text-sm font-normal text-[#F6F2EA]">{SITE_COPY.slogan}</span>
+            <div className="space-y-0.5">
+              <p className="text-sm font-normal text-[#F6F2EA]">{SITE_COPY.slogan}</p>
+              <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
+                {SITE_COPY.tagline}
+              </p>
+            </div>
           </div>
 
-          <p className="text-xs sm:text-sm font-normal text-[#A8A29E]">
-            {SITE_COPY.tagline}
-          </p>
+          <div className="flex flex-wrap items-center gap-6">
+            <a
+              href={SOCIAL_LINKS.instagram.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-sm font-normal text-[#F6F2EA] hover:text-[#FF1A17] transition-colors py-2 min-h-[44px]"
+            >
+              <Instagram className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{SOCIAL_LINKS.instagram.handle} ↗</span>
+            </a>
+          </div>
         </div>
       </footer>
     </>

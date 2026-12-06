@@ -1,14 +1,9 @@
 import React from 'react';
 
-export interface NormalizedStroke {
-  points: Array<{ x: number; y: number }>;
-}
-
 interface LogoProps {
   className?: string;
   inkColor?: string;
   slashColor?: string;
-  visitorStrokes?: NormalizedStroke[];
 }
 
 /**
